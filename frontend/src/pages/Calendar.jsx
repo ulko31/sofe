@@ -1,3 +1,5 @@
+import { useClub } from '../Club'
+import { matches } from '../sports'
 import { useState, useEffect } from 'react'
 import { useTelegram } from '../hooks/useTelegram'
 import api from '../utils/api'
@@ -15,8 +17,10 @@ const TYPE_LABELS = {
 }
 
 export default function Calendar({ onTabChange, onBack, demo = false }) {
+  const {chosen,active}=useClub()
+  const [mine,filterMine]=useState(false)
   const { haptic } = useTelegram()
-  const [events, setEvents] = useState([])
+  const [allEvents, setEvents] = useState([])
   const [today] = useState(new Date())
   const [currentDate, setCurrentDate] = useState(new Date())
   const [selectedDay, setSelectedDay] = useState(new Date())
@@ -26,7 +30,7 @@ export default function Calendar({ onTabChange, onBack, demo = false }) {
     if(demo){
       const now=new Date(),day=offset=>{const d=new Date(now);d.setDate(d.getDate()+offset);return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')};
       setEvents([
-        {id:'demo-event-1',date:day(2),time:'12:00',endTime:'13:00',title:'Тренировка в студии',type:'workout',emoji:'🏋️',color:'#e8437a',location:'Пример места',description:'Демонстрационное событие без записи в системе'},
+        {id:'demo-event-1',date:day(2),time:'12:00',endTime:'13:00',title:active+' · встреча в Петербурге (пример)',type:'workout',emoji:'🏋️',color:'#e8437a',location:'Пример места',description:'Демонстрационное событие без записи в системе'},
         {id:'demo-event-2',date:day(7),time:'17:00',endTime:'18:30',title:'Мастер-класс SOFE',type:'workshop',emoji:'🎓',color:'#8caf49',location:'Онлайн',description:'Пример мероприятия для просмотра календаря'}
       ]);return;
     }
@@ -39,8 +43,9 @@ export default function Calendar({ onTabChange, onBack, demo = false }) {
         .then(data => setEvents(data.events || []))
         .catch(() => setEvents([]))
     })
-  }, [demo])
+  }, [demo,active])
 
+  const events=mine?allEvents.filter(e=>matches(e,chosen.length?chosen:[active])):allEvents
   // Build calendar grid
   const year = currentDate.getFullYear()
   const month = currentDate.getMonth()
@@ -107,7 +112,7 @@ export default function Calendar({ onTabChange, onBack, demo = false }) {
         <h2 style={{ fontSize: 20, fontWeight: 900 }}>Календарь</h2>
       </div>
 
-      {/* Month navigation */}
+      <div className="club" style={{padding:8}}><button aria-pressed={mine} onClick={()=>filterMine(v=>!v)}>{mine?'Показать все':'По моим интересам'} · {chosen.length?chosen.join(', '):active}</button></div>{mine&&!events.length&&<p>Пока нет событий по этим направлениям.</p>}
       <div className="card" style={{ padding: '12px 16px' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
           <button onClick={prevMonth} style={{ width: 32, height: 32, borderRadius: '50%', background: 'var(--bg)', border: 'none', fontSize: 18, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>

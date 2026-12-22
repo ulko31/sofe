@@ -1,3 +1,5 @@
+import { useClub } from '../Club'
+import { matches } from '../sports'
 import { useState, useEffect, useRef } from 'react'
 import { useTelegram } from '../hooks/useTelegram'
 import api from '../utils/api'
@@ -14,6 +16,8 @@ const CATEGORIES = [
 ]
 
 export default function MapScreen({ user, demo = false }) {
+  const {chosen,active}=useClub()
+  const [mine,filterMine]=useState(false)
   const { haptic } = useTelegram()
   const mapRef = useRef(null)
   const mapInstanceRef = useRef(null)
@@ -29,9 +33,9 @@ export default function MapScreen({ user, demo = false }) {
   useEffect(() => {
     if(demo){
       setPlaces([
-        {id:'demo-studio',name:'Студия движения',type:'studio',address:'Демо-локация · центр города',emoji:'🏋️',color:'#e8437a',coords:[55.755,37.615],tags:['Тренировки'],rating:0},
-        {id:'demo-cafe',name:'Кафе здорового питания',type:'cafe',address:'Демо-локация · рядом с парком',emoji:'🥗',color:'#96b64d',coords:[55.749,37.620],tags:['Кафе'],rating:0},
-        {id:'demo-spa',name:'Студия восстановления',type:'spa',address:'Демо-локация · район центра',emoji:'💆',color:'#a18ccf',coords:[55.753,37.633],tags:['Восстановление'],rating:0}
+        {id:'demo-studio',name:active+' · демо',type:'studio',address:'Демо-локация · центр города',emoji:'🏋️',color:'#e8437a',coords:[59.935,30.315],tags:['Тренировки'],rating:0},
+        {id:'demo-cafe',name:'Кафе здорового питания',type:'cafe',address:'Демо-локация · рядом с парком',emoji:'🥗',color:'#96b64d',coords:[59.939,30.32],tags:['Кафе'],rating:0},
+        {id:'demo-spa',name:'Студия восстановления',type:'spa',address:'Демо-локация · район центра',emoji:'💆',color:'#a18ccf',coords:[59.931,30.33],tags:['Восстановление'],rating:0}
       ]);
       setFriends([]);setLoading(false);return;
     }
@@ -46,7 +50,7 @@ export default function MapScreen({ user, demo = false }) {
     api.get('/friends').then(r => {
       setFriends((r.data || []).filter(f => f.share_location && f.lat && parseFloat(f.lat) !== 0))
     }).catch(() => {})
-  }, [demo])
+  }, [demo,active])
 
   // Group places by parent (for chains)
   const groupedPlaces = places.reduce((acc, p) => {
@@ -70,10 +74,11 @@ export default function MapScreen({ user, demo = false }) {
   }))
 
   const allItems = [...placesGrouped, ...friendPlaces]
-  const filtered = category === 'all' ? allItems
+  const candidates = category === 'all' ? allItems
     : category === 'friends' ? friendPlaces
     : placesGrouped.filter(p => p.type === category)
 
+  const filtered=mine?candidates.filter(p=>matches(p,chosen.length?chosen:[active])):candidates
   // Load Yandex Maps
   useEffect(() => {
     if (!YANDEX_KEY) return
@@ -111,7 +116,7 @@ export default function MapScreen({ user, demo = false }) {
     if (!mapInstanceRef.current || !window.ymaps) return
     mapInstanceRef.current.geoObjects.removeAll()
     renderMarkers(mapInstanceRef.current, filtered)
-  }, [category, places, friends])
+  }, [category, places, friends, mine, active])
 
   function renderMarkers(map, items) {
     const userMark = new window.ymaps.Placemark(userLocation, {}, { preset: 'islands#pinkCircleDotIcon' })
@@ -177,14 +182,14 @@ export default function MapScreen({ user, demo = false }) {
         </div>
       </div>
 
-      {/* Map or list */}
+      <div className="club" style={{padding:8}}><button aria-pressed={mine} onClick={()=>{setSelected(null);filterMine(v=>!v)}}>{mine?'Показать все':'По моим интересам'} · {chosen.length?chosen.join(', '):active}</button></div>
       <div style={{ flex: 1, position: 'relative', overflow: 'hidden' }}>
         {YANDEX_KEY ? (
           <div ref={mapRef} style={{ width: '100%', height: '100%' }} />
         ) : (
           <div style={{ padding: 16, overflowY: 'auto', height: '100%' }}>
             <div style={{ fontSize: 13, color: 'var(--text-muted)', marginBottom: 12, textAlign: 'center' }}>
-              🗺 Добавь VITE_YANDEX_MAPS_KEY для карты
+              <a target="_blank" rel="noreferrer" href={'https://yandex.ru/maps/2/saint-petersburg/search/'+encodeURIComponent(active+' Санкт-Петербург')+'/'}>Найти на Яндекс Картах · {active} ↗</a>
             </div>
           </div>
         )}
@@ -277,7 +282,7 @@ export default function MapScreen({ user, demo = false }) {
           )}
 
           <div style={{ display: 'flex', gap: 10 }}>
-            <button onClick={() => { haptic('medium'); window.open(`https://yandex.ru/maps/?rtext=~${selected.coords[0]},${selected.coords[1]}&rtt=auto`, '_blank') }}
+            <button hidden={demo} onClick={() => { haptic('medium'); window.open(`https://yandex.ru/maps/?rtext=~${selected.coords[0]},${selected.coords[1]}&rtt=auto`, '_blank') }}
               className="btn-primary" style={{ flex: 1 }}>
               <i className="ti ti-navigation" style={{ marginRight: 6 }} /> Маршрут
             </button>

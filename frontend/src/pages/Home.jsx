@@ -1,3 +1,4 @@
+import { MyClub, useClub, read, dayKey } from '../Club'
 import { useState, useEffect, useRef } from 'react'
 import { getTodayStats, getTrackers, getMeals, updateTracker, addMeal, deleteMeal, searchFoods, searchCatalog } from '../utils/api'
 import { searchLocalFoods } from '../utils/commonFoods'
@@ -6,9 +7,33 @@ import FoodScan from './FoodScan'
 
 export default function Home({ user, onOpenAI, onTabChange, demo = false }) {
   const { haptic } = useTelegram()
-  const [stats, setStats] = useState({ consumed: 0, goal: user?.calories || 2000, burned: 0, protein: 0, fat: 0, carbs: 0 })
-  const [trackers, setTrackers] = useState({ water: 0, steps: 0, sleep: 0, pulse: 0 })
-  const [meals, setMeals] = useState([])
+  const {prefs}=useClub()
+  const [localDate,changeDate]=useState(dayKey)
+  const journal='sofe:guest:diary:'+localDate
+  const local=demo?read(journal,{}):{}
+  const [stats, setStats] = useState(local.stats||{ consumed: 0, goal: user?.calories || 2000, burned: 0, protein: 0, fat: 0, carbs: 0 })
+  const [trackers, setTrackers] = useState(local.trackers||{ water: 0, steps: 0, sleep: 0, pulse: 0 })
+  const [meals, setMeals] = useState(local.meals||[])
+  const [failed,setFailed]=useState(false)
+  useEffect(()=>{
+    if(!demo)return
+    const refresh=()=>{
+      const next=dayKey()
+      if(next===localDate)return
+      const data=read('sofe:guest:diary:'+next,{})
+      setMeals(data.meals||[])
+      setStats(data.stats||{consumed:0,goal:2000,protein:0,fat:0,carbs:0,burned:0})
+      setTrackers(data.trackers||{water:0,steps:0,sleep:0,pulse:0})
+      changeDate(next)
+    }
+    const timer=setInterval(refresh,10000)
+    document.addEventListener('visibilitychange',refresh)
+    return ()=>{clearInterval(timer);document.removeEventListener('visibilitychange',refresh)}
+  },[demo,localDate])
+  useEffect(()=>{
+    if(demo)try{localStorage.setItem(journal,JSON.stringify({meals,stats,trackers}))}catch{setFailed(true)}
+  },[journal,meals,stats,trackers,demo])
+  const persistMeal=data=>demo?{data:{...data,id:globalThis.crypto.randomUUID()}}:addMeal(data)
   const [loading, setLoading] = useState(!demo)
   const [showAddMeal, setShowAddMeal] = useState(false)
   const [addMealType, setAddMealType] = useState('snack')
@@ -72,7 +97,7 @@ export default function Home({ user, onOpenAI, onTabChange, demo = false }) {
     if (selectedFood) { setSearchResults([]); return }
     const local = searchLocalFoods(query)
     setSearchResults(local)
-    if (!query.trim()) return
+    if (demo || !query.trim()) return
     const timer = setTimeout(async () => {
       try {
         const res = await searchFoods(query)
@@ -91,6 +116,7 @@ export default function Home({ user, onOpenAI, onTabChange, demo = false }) {
     }).slice(0, 60)
   }
   const searchFullCatalog = async () => {
+    if(demo)return
     const text = query.trim()
     if (text.length < 2) return
     const version = ++searchVersion.current
@@ -141,7 +167,7 @@ export default function Home({ user, onOpenAI, onTabChange, demo = false }) {
     }
 
     try {
-      const res = await addMeal(mealData)
+      const res = await persistMeal(mealData)
       setMeals(m => [...m, res.data])
       setStats(s => ({
         ...s,
@@ -162,9 +188,11 @@ export default function Home({ user, onOpenAI, onTabChange, demo = false }) {
   const handleDeleteMeal = async (id, calories) => {
     haptic('light')
     try {
-      await deleteMeal(id)
+      if(!demo)await deleteMeal(id)
+      const removed=meals.find(m=>m.id===id)
       setMeals(m => m.filter(x => x.id !== id))
-      setStats(s => ({ ...s, consumed: Math.max(0, s.consumed - (calories || 0)) }))
+      setStats(s => ({ ...s, consumed: Math.max(0, s.consumed - (calories || 0)),
+        ...Object.fromEntries(['protein','fat','carbs'].map(k=>[k,Math.max(0,(s[k]||0)-(removed?.[k]||0))])) }))
     } catch (e) {}
   }
 
@@ -182,14 +210,14 @@ export default function Home({ user, onOpenAI, onTabChange, demo = false }) {
     haptic('medium')
     setTrackers(t => ({ ...t, [trackerModal.key]: num }))
     setTrackerModal(null)
-    await updateTracker(trackerModal.key, num).catch(() => {})
+    if(!demo)await updateTracker(trackerModal.key, num).catch(() => {})
   }
 
   const handleWaterAdd = async () => {
     haptic('medium')
     const newVal = +(trackers.water || 0) + 0.25
     setTrackers(t => ({ ...t, water: newVal }))
-    await updateTracker('water', newVal).catch(() => {})
+    if(!demo)await updateTracker('water', newVal).catch(() => {})
   }
 
   const handleWaterRemove = async (e) => {
@@ -197,7 +225,7 @@ export default function Home({ user, onOpenAI, onTabChange, demo = false }) {
     haptic('light')
     const newVal = Math.max(0, +(trackers.water || 0) - 0.25)
     setTrackers(t => ({ ...t, water: newVal }))
-    await updateTracker('water', newVal).catch(() => {})
+    if(!demo)await updateTracker('water', newVal).catch(() => {})
   }
 
   const remaining = Math.max(0, (stats.goal || 2000) - (stats.consumed || 0))
@@ -257,7 +285,10 @@ export default function Home({ user, onOpenAI, onTabChange, demo = false }) {
         </div>
       </div>
 
-      {/* Calories card */}
+      <MyClub navigate={onTabChange} />
+      {failed&&<p role="alert">Хранилище недоступно. Записи только до закрытия страницы.</p>}
+      {prefs.food===1&&<div className="card">Белок сегодня · <b>{Math.round(stats.protein||0)} г</b></div>}
+      {prefs.food===0&&(
       <div style={{ background: 'var(--pink)', borderRadius: 'var(--radius)', padding: 18, color: 'white', position: 'relative', overflow: 'hidden' }}>
         <div style={{ position: 'absolute', right: -20, top: -20, width: 100, height: 100, borderRadius: '50%', background: 'rgba(255,255,255,0.1)' }} />
         <div style={{ position: 'absolute', right: 20, bottom: -30, width: 80, height: 80, borderRadius: '50%', background: 'rgba(255,255,255,0.08)' }} />
@@ -286,6 +317,7 @@ export default function Home({ user, onOpenAI, onTabChange, demo = false }) {
         </div>
       </div>
 
+      )}
       {/* Trackers */}
       <div>
         {/* AI Assistant quick access */}
@@ -334,7 +366,7 @@ export default function Home({ user, onOpenAI, onTabChange, demo = false }) {
         </div>
       </div>
 
-      {/* Meals */}
+      {prefs.food!==3&&(
       <div>
         <div className="section-header">
           <h3>Питание</h3>
@@ -401,6 +433,7 @@ export default function Home({ user, onOpenAI, onTabChange, demo = false }) {
         </div>
       </div>
 
+       )}
       {/* Add Meal Modal with food search */}
       {showAddMeal && (
         <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', zIndex: 200, display: 'flex', alignItems: 'flex-end' }}>
@@ -432,6 +465,7 @@ export default function Home({ user, onOpenAI, onTabChange, demo = false }) {
               ))}
             </div>
 
+            {demo?<p>Локальный справочник. Фото и штрихкод доступны в Telegram.</p>:<>
             <div style={{ fontSize: 12, color: 'var(--text-muted)', marginBottom: 8, fontWeight: 700 }}>
               Как добавить
             </div>
@@ -444,6 +478,7 @@ export default function Home({ user, onOpenAI, onTabChange, demo = false }) {
               </button>
             </div>
 
+            </>}
             {/* Search input */}
             <div style={{ fontSize: 12, color: 'var(--text-muted)', marginBottom: 8, fontWeight: 700 }}>
               Или найти продукт
@@ -466,7 +501,7 @@ export default function Home({ user, onOpenAI, onTabChange, demo = false }) {
               )}
             </div>
 
-            <button type="button" className="btn-outline" disabled={searching || query.trim().length < 2} onClick={searchFullCatalog} style={{ marginBottom: 8 }}>
+            <button type="button" className="btn-outline" hidden={demo} disabled={searching || query.trim().length < 2} onClick={searchFullCatalog} style={{ marginBottom: 8 }}>
               {searching ? 'Ищем…' : 'Найти в каталоге продуктов'}
             </button>
             {foodSearchError && <div role="status" style={{ fontSize: 12, marginBottom: 8 }}>{foodSearchError}</div>}
@@ -553,10 +588,10 @@ export default function Home({ user, onOpenAI, onTabChange, demo = false }) {
               onClick={async () => {
                 if (!selectedFood) {
                   const manualCal = document.getElementById('manual-cal')?.value
-                  if (query && manualCal) {
+                  if (query && manualCal && Number(manualCal)>=0) {
                     haptic('medium')
                     try {
-                      const res = await addMeal({ name: query, calories: parseInt(manualCal), type: addMealType, date: today })
+                      const res = await persistMeal({ name: query, calories: parseInt(manualCal), type: addMealType, date: today })
                       setMeals(m => [...m, res.data])
                       setStats(s => ({ ...s, consumed: s.consumed + parseInt(manualCal) }))
                       setQuery(''); setShowAddMeal(false)
@@ -579,7 +614,7 @@ export default function Home({ user, onOpenAI, onTabChange, demo = false }) {
           <h3>Рецепты</h3>
           <a onClick={() => { onTabChange?.('nutrition') }} style={{ cursor: 'pointer' }}>Все →</a>
         </div>
-        <RecipesPreview />
+        {!demo&&<RecipesPreview />}
 
       {/* Tracker input modal */}
       {trackerModal && (

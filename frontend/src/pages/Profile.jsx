@@ -1,3 +1,4 @@
+import { MyClub } from '../Club'
 import { useState, useEffect } from 'react'
 import { getProgress, updateProfile } from '../utils/api'
 import { useTelegram } from '../hooks/useTelegram'
@@ -108,6 +109,7 @@ export default function Profile({ user, tgUser, onTabChange, onOpenAI, demo = fa
         </div>
       </div>
 
+      <MyClub profile />
       {/* Menu */}
       <div style={{ background: 'var(--white)', borderRadius: 'var(--radius)', border: '0.5px solid var(--border)', overflow: 'hidden' }}>
         {menuItems.map((item, i) => (

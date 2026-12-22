@@ -1,3 +1,4 @@
+import { Training } from '../Club'
 import { useState, useEffect } from 'react'
 import { useTelegram } from '../hooks/useTelegram'
 import api from '../utils/api'
@@ -163,6 +164,8 @@ export default function Workouts({ user, onTabChange, onBack, demo = false }) {
         <h2 style={{ fontSize: 20, fontWeight: 900 }}>Тренировки</h2>
       </div>
 
+      <Training />
+      <h3>Видеотека</h3>
       {/* Filters */}
       <div style={{ display: 'flex', gap: 8, overflowX: 'auto', margin: '0 -16px', padding: '0 16px 4px' }}>
         {filters.map(f => (

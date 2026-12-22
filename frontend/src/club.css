@@ -1,0 +1,26 @@
+.club{display:grid;gap:12px;color:#31282c;font:15px/1.35 Nunito,Arial,sans-serif;min-width:0}
+.club.setup{width:min(100%,520px);margin:auto;padding:20px 16px 32px}
+.club .logo{color:#d82d66;letter-spacing:-2px;font:bold italic 32px Arial}
+.club h1{font-size:29px;letter-spacing:-1px;line-height:1.1}
+.club p,.club small{color:#695f63;font-size:13px;font-weight:600}
+.club .line,.club .strip{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.club .strip{flex-wrap:wrap;justify-content:flex-start}
+.club .rail{height:5px;border-radius:6px;overflow:hidden;background:#e6e3dd}
+.club .rail div{height:100%;background:#df366e}
+.club .choices,.club .stack{display:grid;gap:9px}
+.club .choices{grid-template-columns:repeat(2,minmax(0,1fr))}
+.club button,.club select,.club details{background:white;border:1px solid #e8e2df;padding:12px;text-align:left;border-radius:14px;font:inherit;color:inherit;cursor:pointer;font-weight:800;min-width:0}
+.club .choices button{padding:13px 8px;font-size:14px}
+.club button[aria-pressed=true]{background:#ffedf3;color:#b1194d;border-color:#de376b}
+.club button[aria-pressed=true]:after{content:' ✓'}
+.club .primary{background:#d72b63;color:white;flex:1;text-align:center;border:0;padding:15px}
+.club .actions{position:sticky;bottom:0;background:#f7f5f0;padding:9px 0}
+.club .text{background:none;border:none;color:#bb1851;padding:2px}
+.club .green{background:#eaf3de;color:#375524;border:none}
+.club.panel{background:white;padding:16px;border-radius:18px}
+.club .strip button{padding:8px;font-size:13px}
+.club input[type=checkbox]{width:auto;margin-right:5px}
+.club button:disabled{opacity:.5}
+.club details,.club label{font-size:14px}
+.club details p{margin-top:8px}
+.club a{color:#ab1244}
