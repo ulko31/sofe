@@ -118,9 +118,9 @@ export function matches(item,selected){
 }
 export const stages=p=>[
   ['Разминка','5 минут','Спокойная ходьба или шаг на месте, затем движения первого упражнения в лёгком темпе. В зале следуй разминке тренера.'],
-  ...Array.from({length:p.level===1?2:1},(_,i)=>p.steps.map(k=>{
+  ...Array.from({length:p.rounds??(p.level===1?2:1)},(_,i)=>p.steps.map(k=>{
     const [name,dose,tip]=moves[k].split('|')
-    return [name,(p.level===1?'Круг '+(i+1)+'/2 · ':'')+dose,tip]
+    return [name,((p.rounds??1)>1?'Круг '+(i+1)+'/2 · ':'')+dose,tip]
   })).flat(),
   ['Заминка','3 минуты','Перейди на медленный шаг. Дай дыханию спокойно восстановиться.']
 ]

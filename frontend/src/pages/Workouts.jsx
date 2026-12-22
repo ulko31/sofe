@@ -1,3 +1,5 @@
+import {useClub} from '../Club'
+import {films,tagged} from '../program'
 import { Training } from '../Club'
 import { useState, useEffect } from 'react'
 import { useTelegram } from '../hooks/useTelegram'
@@ -48,11 +50,7 @@ export default function Workouts({ user, onTabChange, onBack, demo = false }) {
 
   useEffect(() => {
     if (demo) {
-      setWorkouts([
-        {id:'demo-1',name:'Мягкая растяжка',type:'Stretching',duration:20,format:'Видео',level:'Начальный',instructor:'SOFE'},
-        {id:'demo-2',name:'Утренняя активность',type:'FIT',duration:15,format:'Видео',level:'Для всех',instructor:'SOFE'},
-        {id:'demo-3',name:'Йога и баланс',type:'Йога',duration:25,format:'Видео',level:'Начальный',instructor:'SOFE'}
-      ])
+      setWorkouts([])
       setLoading(false)
       return
     }
@@ -69,7 +67,13 @@ export default function Workouts({ user, onTabChange, onBack, demo = false }) {
     }).finally(() => setLoading(false))
   }, [reloadKey, demo])
 
-  const filtered = filter === 'Все' ? workouts : workouts.filter(w => w.type === filter)
+  const {active}=useClub()
+  const [archiveFor,openArchive]=useState(null)
+  const archive=archiveFor===active
+  const [playing,play]=useState('')
+  useEffect(()=>{openArchive(null);play('')},[active])
+  const [id,title]=films[active]
+  const filtered=archive ? workouts.filter(w=>filter==='Все'||w.type===filter) : workouts.filter(w=>w.video_url&&tagged(w,active))
 
   const [showGymSelect, setShowGymSelect] = useState(false)
   const [pendingWorkout, setPendingWorkout] = useState(null)
@@ -165,10 +169,17 @@ export default function Workouts({ user, onTabChange, onBack, demo = false }) {
       </div>
 
       <Training />
-      <h3>Видеотека</h3>
+      <section className="club panel">
+        <h3>Видео · {active}</h3>
+        <strong>{title}</strong>
+        {playing===id?<iframe title={title} style={{width:'100%',aspectRatio:'16/9',border:0,borderRadius:14}} allowFullScreen src={'https://www.youtube-nocookie.com/embed/'+id}/>:<button className="green" onClick={()=>play(id)}>▶ Смотреть здесь</button>}
+        <a target="_blank" rel="noreferrer" href={'https://www.youtube.com/watch?v='+id}>Открыть на YouTube ↗</a>
+        <small>Дополнительное видео на английском. В программу не засчитывается.</small>
+        {!!workouts.length&&<button onClick={()=>openArchive(archive?null:active)}>{archive?'Вернуться к моему спорту':'Вся видеотека SOFE'}</button>}
+      </section>
       {/* Filters */}
       <div style={{ display: 'flex', gap: 8, overflowX: 'auto', margin: '0 -16px', padding: '0 16px 4px' }}>
-        {filters.map(f => (
+        {archive&&filters.map(f => (
           <button key={f} onClick={() => { haptic('light'); setFilter(f) }}
             style={{ flexShrink: 0, padding: '7px 16px', borderRadius: 20, fontSize: 12, fontWeight: 700, cursor: 'pointer', fontFamily: 'Nunito, sans-serif', border: 'none', background: filter === f ? 'var(--pink)' : 'var(--white)', color: filter === f ? 'white' : 'var(--text-muted)', transition: 'all 0.15s' }}>
             {f}
@@ -184,7 +195,7 @@ export default function Workouts({ user, onTabChange, onBack, demo = false }) {
             <button className="btn-outline" style={{ display: 'block', margin: '12px auto' }} onClick={() => { setLoading(true); setReloadKey(k => k + 1) }}>Повторить загрузку</button>
           </div>
         )}
-        {!workoutError && filtered.length === 0 && (
+        {archive && !workoutError && filtered.length === 0 && (
           <div style={{ textAlign: 'center', padding: 32, color: 'var(--text-muted)', fontSize: 13 }}>
             <div style={{ fontSize: 40, marginBottom: 8 }}>💪</div>
             Тренировки появятся после добавления в Панели администратора

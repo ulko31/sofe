@@ -112,7 +112,7 @@ export default function Calendar({ onTabChange, onBack, demo = false }) {
         <h2 style={{ fontSize: 20, fontWeight: 900 }}>Календарь</h2>
       </div>
 
-      <div className="club" style={{padding:8}}><button aria-pressed={mine} onClick={()=>filterMine(v=>!v)}>{mine?'Показать все':'По моим интересам'} · {chosen.length?chosen.join(', '):active}</button></div>{mine&&!events.length&&<p>Пока нет событий по этим направлениям.</p>}
+      <div className="club" style={{padding:8}}><button aria-pressed={mine} onClick={()=>filterMine(v=>!v)}>{mine?'Показать все':'По моим интересам'}</button></div>{mine&&!events.length&&<p>Пока нет событий по этим направлениям.</p>}
       <div className="card" style={{ padding: '12px 16px' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
           <button onClick={prevMonth} style={{ width: 32, height: 32, borderRadius: '50%', background: 'var(--bg)', border: 'none', fontSize: 18, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>

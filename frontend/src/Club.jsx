@@ -1,3 +1,4 @@
+import {progress} from './program'
 import {createContext,useContext,useState,useEffect} from 'react'
 import {sports,names,sources,stages} from './sports'
 import './club.css'
@@ -54,6 +55,7 @@ export function MyClub({navigate,profile=false}){
   const {prefs,chosen,active,focus,edit,save}=useClub()
   const [date,setDate]=useState(dayKey)
   useEffect(()=>{const t=setInterval(()=>setDate(dayKey()),15000);return ()=>clearInterval(t)},[])
+  const {next}=progress(prefs,active)
   const taken=prefs.taken[date]||[]
   function toggle(n){
     const d=dayKey(),list=prefs.taken[d]||[]
@@ -62,12 +64,14 @@ export function MyClub({navigate,profile=false}){
   }
   return <section className="club panel">
     <div className="line"><h3>Мой спорт</h3><button className="text" onClick={()=>edit(true)}>Настроить</button></div>
-    {chosen.length>0?<div className="strip">{chosen.map(n=><button key={n} aria-pressed={n===active} onClick={()=>focus(n)}>{sports[n][0]} {n}</button>)}</div>:<p>Выбери направления в настройках или изучи каталог.</p>}
-    {profile?<><p>Занимаюсь: {prefs.now.join(', ')||'—'}<br/>Хочу попробовать: {prefs.wish.join(', ')||'—'}<br/>Питание: {modes[prefs.food]}</p>
+    <details><summary>Мои направления · {chosen.length}</summary>
+    <div className="strip">{chosen.map(n=><button key={n} aria-pressed={n===active} onClick={()=>focus(n)}>{sports[n][0]} {n}</button>)}</div>
+    <p>Занимаюсь: {prefs.now.join(', ')||'—'}<br/>Хочу попробовать: {prefs.wish.join(', ')||'—'}</p></details>
+    {profile?<><p>Питание: {modes[prefs.food]}</p>
     <h3>Мои занятия · {prefs.history.length}</h3>
     {prefs.history.slice(0,5).map((h,i)=><p key={i}>{h.date} · {h.sport} · {h.title}</p>)}
     {Object.keys(prefs.taken).length>0&&<details><summary>История добавок</summary>{Object.entries(prefs.taken).reverse().filter(([,v])=>v.length).map(([d,v])=><p key={d}>{d} · {v.join(', ')}</p>)}</details>}</>:<>
-    <button className="green" onClick={()=>{focus(active);navigate('workouts')}}>{chosen.length?active+' · '+sports[active][2].title:'Все тренировки'} →</button>
+    <button className="green" onClick={()=>{focus(active);navigate('workouts')}}>{chosen.length?active+' · '+(next?'Занятие '+next.number+' из 6':'Курс пройден'):'Все тренировки'} →</button>
     {!!prefs.extras.length&&<><h4>Добавки · сегодня</h4><div className="strip">{prefs.extras.map(n=><button key={n} aria-pressed={taken.includes(n)} onClick={()=>toggle(n)}>{n}</button>)}</div></>}</>}
   </section>
 }
@@ -88,13 +92,14 @@ function Session({plan,close,complete}){
   return <div className="stack">
     <button className="text" onClick={close}>← К комплексам</button>
     <h3>{plan.title}</h3><small>{levels[plan.level]} · {plan.gear}</small>
+    {plan.focus&&<p>{plan.focus}</p>}
     {step?<div className="stack" aria-live="polite">
       <small>Этап {index+1} / {list.length}</small><h2>{step[0]}</h2><strong>{step[1]}</strong><p>{step[2]}</p>
       <Clock key={index}/>
       <p>Между упражнениями отдыхай до восстановления дыхания. При боли остановись.</p>
       <div className="line"><button onClick={()=>at(index-1)}>Назад</button><button className="primary" onClick={()=>index===list.length-1?complete():at(index+1)}>{index===list.length-1?'Записать занятие':'Дальше →'}</button></div>
     </div>:<>
-      <p>Разминка 5 мин · {plan.level===1?'2 круга':'1 круг'} · заминка 3 мин. Отдых между заданиями 45–90 с или дольше по самочувствию. Без боли, в спокойном темпе.</p>
+      <p>Разминка 5 мин · {plan.rounds===2?'2 круга':'1 круг'} · заминка 3 мин. Отдых между заданиями 45–90 с или дольше по самочувствию. Без боли, в спокойном темпе.</p>
       {list.slice(1,1+plan.steps.length).map(([n,d,t],i)=><details key={i}><summary>{i+1}. {n} · {d.replace('Круг 1/2 · ','')}</summary><p>{t}</p></details>)}
       <small>Пример SOFE, без рецензии тренера. Материал по теме: <a href={url} target="_blank" rel="noreferrer">{label}</a></small>
       {plan.level===2&&<label><input type="checkbox" checked={coach} onChange={e=>confirm(e.target.checked)}/> Я на занятии с тренером. Он проверил технику и разрешил прыжки. При боли, отёке или нестабильности не начинать.</label>}
@@ -105,10 +110,12 @@ function Session({plan,close,complete}){
 export function Training(){
   const {prefs,chosen,active,focus,save}=useClub()
   const [plan,open]=useState(null),[notice,notify]=useState('')
-  const plans=sports[active].slice(2)
+  const {list,done,next}=progress(prefs,active)
+  const coached=sports[active].slice(2).filter(p=>p.level===2)
+  const today=prefs.history.some(h=>h.sport===active&&h.date===dayKey())
   return <section className="club panel">
     {plan?<Session plan={plan} close={()=>open(null)} complete={()=>{
-      save({history:[{sport:active,title:plan.title,date:dayKey()},...prefs.history]})
+      save({history:[{sport:active,title:plan.title,date:dayKey(),number:plan.number},...prefs.history]})
       notify('Занятие записано в профиль');open(null)
     }}/>:<>
     <h3>Спортивная подготовка</h3>
@@ -116,8 +123,14 @@ export function Training(){
       {[...chosen,...names.filter(n=>!chosen.includes(n))].map(n=><option key={n} value={n}>{sports[n][0]} {n}{chosen.includes(n)?' · моё':''}</option>)}
     </select>
     {notice&&<p role="status">{notice}</p>}
-    {prefs.wish.includes(active)&&<p>Для знакомства начни с базы.</p>}
-    {plans.map(p=><button key={p.title} onClick={()=>{notify('');open(p)}}><small>{levels[p.level]} · {p.steps.length} упр.</small><br/>{p.title} →</button>)}
+    <div className="line"><strong>{next?'Следующее занятие':'Курс пройден'}</strong><small>{done.size} / 6</small></div>
+    <div className="rail"><div style={{width:done.size/6*100+'%'}}/></div>
+    {today&&<p>Сегодня уже есть запись. Следующий этап можно оставить на другой день.</p>}
+    {next&&<button className="green" onClick={()=>open(next)}>{next.number}. {next.title} →</button>}
+    <details><summary>Весь курс · выбрать уровень</summary><div className="stack">
+    <p>Переходи дальше, когда уверенно выполняешь текущий этап. Можно повторить занятие или выбрать знакомый уровень.</p>
+    {list.map(p=><button key={p.number} onClick={()=>open(p)}>{done.has(p.number)?'✓ ':''}{p.number}. {p.title}<br/><small>{p.rounds} × {p.steps.length} упр. · {p.gear}</small></button>)}</div></details>
+    {coached.map(p=><button key={p.title} onClick={()=>open(p)}><small>Отдельно · только с тренером</small><br/>{p.title} →</button>)}
     </>}
   </section>
 }
