@@ -70,23 +70,25 @@ router.delete('/meals/:id', auth, async (req, res) => {
 
 // GET /api/nutrition/history
 router.get('/history', auth, async (req, res) => {
-  const days = parseInt(req.query.days) || 7
-  const result = []
-  for (let i = days - 1; i >= 0; i--) {
-    const d = new Date()
-    d.setDate(d.getDate() - i)
-    const dateStr = d.toISOString().split('T')[0]
-    try {
-      const meals = await q('SELECT * FROM meals WHERE user_id = ? AND date = ?', [req.user.id, dateStr])
-      const consumed = meals.reduce((s, m) => s + (m.calories || 0), 0)
-      const protein = meals.reduce((s, m) => s + (m.protein || 0), 0)
-      const fat = meals.reduce((s, m) => s + (m.fat || 0), 0)
-      const carbs = meals.reduce((s, m) => s + (m.carbs || 0), 0)
-      result.push({ date: dateStr, consumed: Math.round(consumed), protein: Math.round(protein), fat: Math.round(fat), carbs: Math.round(carbs) })
-    } catch(e) {
-      result.push({ date: dateStr, consumed: 0, protein: 0, fat: 0, carbs: 0 })
+  const days = Math.min(90,Math.max(1,parseInt(req.query.days)||7))
+  const end = /^\d{4}-\d{2}-\d{2}$/.test(req.query.end||'')?new Date(req.query.end+'T12:00:00Z'):new Date()
+  if(!Number.isFinite(end.getTime()))return res.status(400).json({error:'invalid_date'})
+  const result = Array.from({length:days},(_,i)=>({
+    date:new Date(end.getTime()-(days-1-i)*86400000).toISOString().slice(0,10),
+    consumed:0,protein:0,fat:0,carbs:0,names:[]
+  }))
+  const byDate=new Map(result.map(d=>[d.date,d]))
+  try{
+    const rows=await q('SELECT date,name,calories,protein,fat,carbs FROM meals WHERE user_id = ? AND date BETWEEN ? AND ?', [req.user.id,result[0].date,result[days-1].date])
+    for(const row of rows){
+      const day=byDate.get(row.date)
+      if(!day)continue
+      day.names.push(row.name||'')
+      day.consumed+=Number(row.calories)||0
+      for(const field of ['protein','fat','carbs'])day[field]+=Number(row[field])||0
     }
-  }
+    for(const day of result)for(const field of ['consumed','protein','fat','carbs'])day[field]=Math.round(day[field])
+  }catch{return res.status(503).json({error:'nutrition_history_unavailable'})}
   res.json(result)
 })
 

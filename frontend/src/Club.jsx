@@ -1,3 +1,4 @@
+import api from './utils/api'
 import {progress} from './program'
 import {createContext,useContext,useState,useEffect} from 'react'
 import {sports,names,sources,stages} from './sports'
@@ -25,7 +26,7 @@ export function ClubRoot({account,children}){
     setPrefs(value)
     try{localStorage.setItem(key,JSON.stringify(value));warn(false)}catch{warn(true)}
   }
-  return <Club.Provider value={{prefs,chosen,active,focus,save,edit}}>
+  return <Club.Provider value={{prefs,chosen,active,focus,save,edit,account}}>
     {warning&&<p role="alert">Хранилище недоступно. Изменения только до закрытия страницы.</p>}
     {editing?<Setup initial={prefs} done={data=>{save({...data,ready:true});focus(null);edit(false);window.scrollTo(0,0)}} cancel={()=>edit(false)}/>:children}
   </Club.Provider>
@@ -118,7 +119,7 @@ function Session({plan,close,complete}){
   </div>
 }
 export function Training(){
-  const {prefs,chosen,active,focus,save}=useClub()
+  const {prefs,chosen,active,focus,save,account}=useClub()
   const [plan,open]=useState(null),[notice,notify]=useState('')
   const {list,done,next}=progress(prefs,active)
   const coached=sports[active].slice(2).filter(p=>p.level===2)
@@ -127,6 +128,8 @@ export function Training(){
     {plan?<Session plan={plan} close={()=>open(null)} complete={()=>{
       save({history:[{sport:active,title:plan.title,date:dayKey(),number:plan.number},...prefs.history]})
       notify('Занятие записано в профиль');open(null)
+      if(account!=='guest')api.post('/workouts/log',{date:dayKey(),notes:active+' · '+plan.title})
+        .catch(()=>notify('Занятие сохранено только на устройстве'))
     }}/>:<>
     <h3>Спортивная подготовка</h3>
     <select aria-label="Вид спорта" value={active} onChange={e=>{focus(e.target.value);notify('')}}>

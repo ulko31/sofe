@@ -67,7 +67,7 @@ export default function Workouts({ user, onTabChange, onBack, demo = false }) {
     }).finally(() => setLoading(false))
   }, [reloadKey, demo])
 
-  const {active}=useClub()
+  const {active,prefs,save}=useClub()
   const [archiveFor,openArchive]=useState(null)
   const archive=archiveFor===active
   const [playing,play]=useState('')
@@ -98,8 +98,9 @@ export default function Workouts({ user, onTabChange, onBack, demo = false }) {
       await api.post('/workouts/log', {
         workout_id: pendingWorkout?.id,
         gym_id: gymId,
-        date: new Date().toISOString().split('T')[0]
+        date: new Date().toLocaleDateString('sv-SE')
       })
+      save({history:[{sport:pendingWorkout?.type||'Видео',title:pendingWorkout?.name||'Видеотренировка',date:new Date().toLocaleDateString('sv-SE')},...prefs.history]})
       if (gymId) {
         setGyms(g => g.map(x => x.id === gymId
           ? { ...x, used_sessions: (x.used_sessions || 0) + 1 }

@@ -1,6 +1,6 @@
-import { MyClub } from '../Club'
+import { MyClub, useClub } from '../Club'
 import { useState, useEffect } from 'react'
-import { getProgress, updateProfile } from '../utils/api'
+import { updateProfile } from '../utils/api'
 import { useTelegram } from '../hooks/useTelegram'
 import Notifications from './Notifications'
 import Friends from './Friends'
@@ -8,7 +8,7 @@ import Progress from './Progress'
 
 export default function Profile({ user, tgUser, onTabChange, onOpenAI, demo = false }) {
   const { haptic } = useTelegram()
-  const [progress, setProgress] = useState({ days: 0, weightLost: 0, goalPct: 0 })
+  const {prefs}=useClub()
   const [editing, setEditing] = useState(false)
   const [showNotifications, setShowNotifications] = useState(false)
   const [showFriends, setShowFriends] = useState(false)
@@ -18,7 +18,7 @@ export default function Profile({ user, tgUser, onTabChange, onOpenAI, demo = fa
   const [saved, setSaved] = useState(false)
 
   useEffect(() => {
-    if(!demo)getProgress().then(r => setProgress(r.data)).catch(() => {})
+
     if (user) {
       setForm({
         name: user.name || '',
@@ -66,10 +66,10 @@ export default function Profile({ user, tgUser, onTabChange, onOpenAI, demo = fa
     very_high: '🔥 Очень высокий'
   }
 
-  if (demo && (showNotifications || showFriends || showProgress)) return <div className="screen"><h2>Пример профиля</h2><p>Персональные разделы доступны в приложении после входа.</p><button className="btn-primary" onClick={()=>{setShowNotifications(false);setShowFriends(false);setShowProgress(false)}}>Назад</button></div>
+  if (demo && (showNotifications || showFriends)) return <div className="screen"><h2>Пример профиля</h2><p>Персональные разделы доступны в приложении после входа.</p><button className="btn-primary" onClick={()=>{setShowNotifications(false);setShowFriends(false);setShowProgress(false)}}>Назад</button></div>
   if (showNotifications) return <Notifications user={user} onBack={() => setShowNotifications(false)} />
   if (showFriends) return <Friends user={user} onBack={() => setShowFriends(false)} />
-  if (showProgress) return <Progress user={user} onBack={() => setShowProgress(false)} />
+  if (showProgress) return <Progress demo={demo} user={user} onBack={() => setShowProgress(false)} />
 
   const menuItems = [
     { icon: 'ti-user', color: 'pink', label: 'Личные данные и цели', action: () => { haptic('light'); setEditing(true) } },
@@ -100,7 +100,7 @@ export default function Profile({ user, tgUser, onTabChange, onOpenAI, demo = fa
           {activityLabel[user?.activity] || '🚶 Средний'} уровень активности
         </div>
         <div style={{ display: 'flex', justifyContent: 'center', gap: 24, marginTop: 14 }}>
-          {[['дней', progress.days || 0], ['кг', progress.weightLost || 0], ['%', progress.goalPct || 0]].map(([u, v]) => (
+          {[['занятий', prefs.history.length], ['активных дней', new Set(prefs.history.map(h=>h.date)).size], ['видов спорта', new Set(prefs.history.map(h=>h.sport)).size]].map(([u, v]) => (
             <div key={u} style={{ textAlign: 'center' }}>
               <div style={{ fontSize: 20, fontWeight: 900 }}>{v}</div>
               <div style={{ fontSize: 11, opacity: 0.8, marginTop: 2 }}>{u}</div>
