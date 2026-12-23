@@ -1,3 +1,4 @@
+import Progress from './Progress'
 import { MyClub, useClub, read, dayKey } from '../Club'
 import { useState, useEffect, useRef } from 'react'
 import { getTodayStats, getTrackers, getMeals, updateTracker, addMeal, deleteMeal, searchFoods, searchCatalog } from '../utils/api'
@@ -37,6 +38,7 @@ export default function Home({ user, onOpenAI, onTabChange, demo = false }) {
   const [loading, setLoading] = useState(!demo)
   const [showAddMeal, setShowAddMeal] = useState(false)
   const [addMealType, setAddMealType] = useState('snack')
+  const [report,showReport]=useState(false)
   const [showScan, setShowScan] = useState(false)
   const [scanMode, setScanMode] = useState(null)
 
@@ -251,6 +253,7 @@ export default function Home({ user, onOpenAI, onTabChange, demo = false }) {
     setShowScan(true)
   }
 
+  if(report)return <Progress demo={demo} user={user} onBack={()=>showReport(false)}/>
   if (showScan === true) return (
     <FoodScan
       initialMode={scanMode}
@@ -317,6 +320,7 @@ export default function Home({ user, onOpenAI, onTabChange, demo = false }) {
       </div>
 
       )}
+      <div className="club"><button className="line" onClick={()=>{showReport(true);window.scrollTo(0,0)}}>Анализ питания <small>Мой прогресс ›</small></button></div>
       {/* Trackers */}
       <div>
         {/* AI Assistant quick access */}

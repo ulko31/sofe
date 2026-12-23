@@ -1,3 +1,5 @@
+import {extra} from '../videos'
+import {progress} from '../program'
 import {useClub} from '../Club'
 import {films,tagged} from '../program'
 import { Training } from '../Club'
@@ -72,7 +74,16 @@ export default function Workouts({ user, onTabChange, onBack, demo = false }) {
   const archive=archiveFor===active
   const [playing,play]=useState('')
   useEffect(()=>{openArchive(null);play('')},[active])
-  const [id,title]=films[active]
+  const playlist=[films[active],...extra[active]]
+  const {done}=progress(prefs,active)
+  const completed=new Set(prefs.history.filter(h=>h.sport===active&&h.video).map(h=>h.video))
+  const level=Math.min(3,Math.max(Math.floor(done.size/2),completed.size))
+  const stage=[0,1,2,3].map(i=>(level+i)%4).find(i=>!completed.has(playlist[i][0]))??3
+  const [picked,pickVideo]=useState(null)
+  const idx=picked?.sport===active?picked.idx:stage
+  const [id,title]=playlist[idx]
+  const todayKey=new Date().toLocaleDateString('sv-SE')
+  const recorded=prefs.history.some(h=>h.video===id&&h.date===todayKey)
   const filtered=archive ? workouts.filter(w=>filter==='Все'||w.type===filter) : workouts.filter(w=>w.video_url&&tagged(w,active))
 
   const [showGymSelect, setShowGymSelect] = useState(false)
@@ -171,7 +182,7 @@ export default function Workouts({ user, onTabChange, onBack, demo = false }) {
 
       <Training />
       <section className="video-section">
-        <div className="section-header"><h3>Видео по теме</h3>
+        <div className="section-header"><h3>Видео · {completed.size} из 4</h3>
           {playing===id&&<button className="video-collapse" onClick={()=>play('')}>Свернуть</button>}
         </div>
         {playing===id?<div className="video-player">
@@ -188,6 +199,16 @@ export default function Workouts({ user, onTabChange, onBack, demo = false }) {
           </span>
           <span className="film-info"><b>{title}</b><small>{active} · На английском</small></span>
         </button>}
+        <div className="club">
+          <button className="green" disabled={recorded} onClick={()=>{
+            save({history:[{sport:active,title,date:todayKey,video:id},...prefs.history]})
+            pickVideo({sport:active,idx});play('')
+          }}>{recorded?'Записано сегодня':'Выполнила тренировку по видео'}</button>
+          <small>Рекомендация меняется по этапам курса и отметкам о выполнении. Если YouTube просит вход, можно пройти курс выше без видео.</small>
+          <div className="stack">{playlist.map(([key,label],i)=><button key={key} className={idx===i?'green':''} onClick={()=>{pickVideo({sport:active,idx:i});play(key)}}>
+            <span style={{display:'flex',gap:10,alignItems:'center'}}><img width="74" height="43" style={{borderRadius:7}} alt="" src={'https://i.ytimg.com/vi/'+key+'/mqdefault.jpg'}/><span>{label}<br/><small>{completed.has(key)?'Пройдено':stage===i?'Следующее видео':'Видео '+(i+1)}</small></span></span>
+          </button>)}</div>
+        </div>
         {!!workouts.length&&<button className="video-collapse" onClick={()=>openArchive(archive?null:active)}>{archive?'Вернуться к моему спорту':'Вся видеотека SOFE'}</button>}
       </section>
       {/* Filters */}

@@ -165,7 +165,7 @@ export default function App() {
     <Onboarding onComplete={(u) => { setAppUser(u); setNeedsOnboarding(false) }} tgUser={user} />
   )
 
-  if (showAI) return <AIAssistant user={appUser} onBack={() => setShowAI(false)} />
+  if (showAI) return <ClubRoot key={user.id} account={user.id}><AIAssistant user={appUser} onBack={() => setShowAI(false)} /></ClubRoot>
 
   const screens = { home: Home, workouts: Workouts, nutrition: Nutrition, map: MapScreen, calendar: Calendar, profile: Profile }
   const Screen = screens[tab]

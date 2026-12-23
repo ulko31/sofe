@@ -136,7 +136,7 @@ export function Training(){
       {[...chosen,...names.filter(n=>!chosen.includes(n))].map(n=><option key={n} value={n}>{n}</option>)}
     </select>
     {notice&&<p role="status">{notice}</p>}
-    <div className="line"><strong>{next?'Следующее занятие':'Курс пройден'}</strong><small>{done.size} / 6</small></div>
+    <div className="line"><strong>{next?'Следующее занятие':'Курс пройден'}</strong><small>{['База','Развитие','Закрепление','Завершено'][Math.floor(done.size/2)]} · {done.size} / 6</small></div>
     <div className="rail"><div style={{width:done.size/6*100+'%'}}/></div>
     {today&&<p>Сегодня уже есть запись. Следующий этап можно оставить на другой день.</p>}
     {next&&<button className="lesson" onClick={()=>open(next)}>{next.title}<i className="ti ti-chevron-right" aria-hidden="true"/></button>}

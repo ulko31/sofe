@@ -6,6 +6,7 @@ import { useTelegram } from '../hooks/useTelegram'
 import api from '../utils/api'
 
 export default function Progress({ user, onBack, demo }) {
+  const [section,select]=useState('Питание')
   const {prefs}=useClub()
   const [failed,fail]=useState(false)
   const { haptic } = useTelegram()
@@ -65,7 +66,7 @@ export default function Progress({ user, onBack, demo }) {
         {onBack && <button onClick={onBack} style={{ color: 'white', fontSize: 22, background: 'none', border: 'none', cursor: 'pointer' }}>←</button>}
         <div>
           <div style={{ color: 'white', fontWeight: 900, fontSize: 18 }}>Прогресс</div>
-          <div style={{ color: 'rgba(255,255,255,0.8)', fontSize: 12 }}>Тренировки и питание</div>
+          <div style={{ color: 'rgba(255,255,255,0.8)', fontSize: 12 }}>Питание, спорт и здоровье</div>
         </div>
       </div>
 
@@ -80,8 +81,8 @@ export default function Progress({ user, onBack, demo }) {
           ))}
         </div>
 
-        <Report rows={data} dates={dates} history={prefs.history} user={user}/>
-        {prefs.food===0&&(loading ? (
+        <Report section={section} select={select} rows={data} dates={dates} history={prefs.history} user={user}/>
+        {section==="Питание"&&prefs.food===0&&(loading ? (
           <div style={{ textAlign: 'center', padding: 40 }}><div className="spinner" style={{ margin: '0 auto' }} /></div>
         ) : failed ? <p>Не удалось загрузить питание</p> : !summary ? (
           <div style={{ textAlign: 'center', padding: 40, color: 'var(--text-muted)' }}>
@@ -146,17 +147,6 @@ export default function Progress({ user, onBack, demo }) {
                 ))}
               </div>
             </div>
-
-            {/* Weight tracking */}
-            {user?.weight && (
-              <div className="card">
-                <div style={{ fontSize: 13, fontWeight: 800, marginBottom: 8 }}>Вес</div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                  <div style={{ fontSize: 36, fontWeight: 900, color: 'var(--pink)' }}>{user.weight}</div>
-                  <div style={{ fontSize: 13, color: 'var(--text-muted)' }}>кг · текущий вес<br/>Обнови в профиле если изменился</div>
-                </div>
-              </div>
-            )}
 
             {/* Daily breakdown */}
             <div>
