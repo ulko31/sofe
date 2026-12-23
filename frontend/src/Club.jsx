@@ -62,17 +62,27 @@ export function MyClub({navigate,profile=false}){
     setDate(d)
     save({taken:{...prefs.taken,[d]:list.includes(n)?list.filter(x=>x!==n):[...list,n]}})
   }
+  if(!profile)return <>
+    {chosen.length>0&&<button className="sport-shortcut" onClick={()=>navigate('workouts')}>
+      <i aria-hidden="true" className="ti ti-barbell"/>
+      <b>{active}</b>
+      <span>{next?'Занятие '+next.number+' из 6':'Курс пройден'}</span>
+      <i aria-hidden="true" className="ti ti-chevron-right"/>
+    </button>}
+    {prefs.extras.length>0&&<div className="club supplements">
+      <details><summary>Добавки сегодня · {prefs.extras.filter(n=>taken.includes(n)).length}/{prefs.extras.length}</summary>
+      <div className="strip">{prefs.extras.map(n=><button key={n} aria-pressed={taken.includes(n)} onClick={()=>toggle(n)}>{n}</button>)}</div></details>
+    </div>}
+  </>
   return <section className="club panel">
     <div className="line"><h3>Мой спорт</h3><button className="text" onClick={()=>edit(true)}>Настроить</button></div>
     <details><summary>Мои направления · {chosen.length}</summary>
-    <div className="strip">{chosen.map(n=><button key={n} aria-pressed={n===active} onClick={()=>focus(n)}>{sports[n][0]} {n}</button>)}</div>
+    <div className="strip">{chosen.map(n=><button key={n} aria-pressed={n===active} onClick={()=>focus(n)}>{n}</button>)}</div>
     <p>Занимаюсь: {prefs.now.join(', ')||'—'}<br/>Хочу попробовать: {prefs.wish.join(', ')||'—'}</p></details>
-    {profile?<><p>Питание: {modes[prefs.food]}</p>
+    <p>Питание: {modes[prefs.food]}</p>
     <h3>Мои занятия · {prefs.history.length}</h3>
     {prefs.history.slice(0,5).map((h,i)=><p key={i}>{h.date} · {h.sport} · {h.title}</p>)}
-    {Object.keys(prefs.taken).length>0&&<details><summary>История добавок</summary>{Object.entries(prefs.taken).reverse().filter(([,v])=>v.length).map(([d,v])=><p key={d}>{d} · {v.join(', ')}</p>)}</details>}</>:<>
-    <button className="green" onClick={()=>{focus(active);navigate('workouts')}}>{chosen.length?active+' · '+(next?'Занятие '+next.number+' из 6':'Курс пройден'):'Все тренировки'} →</button>
-    {!!prefs.extras.length&&<><h4>Добавки · сегодня</h4><div className="strip">{prefs.extras.map(n=><button key={n} aria-pressed={taken.includes(n)} onClick={()=>toggle(n)}>{n}</button>)}</div></>}</>}
+    {Object.keys(prefs.taken).length>0&&<details><summary>История добавок</summary>{Object.entries(prefs.taken).reverse().filter(([,v])=>v.length).map(([d,v])=><p key={d}>{d} · {v.join(', ')}</p>)}</details>}
   </section>
 }
 function Clock(){
@@ -120,14 +130,14 @@ export function Training(){
     }}/>:<>
     <h3>Спортивная подготовка</h3>
     <select aria-label="Вид спорта" value={active} onChange={e=>{focus(e.target.value);notify('')}}>
-      {[...chosen,...names.filter(n=>!chosen.includes(n))].map(n=><option key={n} value={n}>{sports[n][0]} {n}{chosen.includes(n)?' · моё':''}</option>)}
+      {[...chosen,...names.filter(n=>!chosen.includes(n))].map(n=><option key={n} value={n}>{n}</option>)}
     </select>
     {notice&&<p role="status">{notice}</p>}
     <div className="line"><strong>{next?'Следующее занятие':'Курс пройден'}</strong><small>{done.size} / 6</small></div>
     <div className="rail"><div style={{width:done.size/6*100+'%'}}/></div>
     {today&&<p>Сегодня уже есть запись. Следующий этап можно оставить на другой день.</p>}
-    {next&&<button className="green" onClick={()=>open(next)}>{next.number}. {next.title} →</button>}
-    <details><summary>Весь курс · выбрать уровень</summary><div className="stack">
+    {next&&<button className="lesson" onClick={()=>open(next)}>{next.title}<i className="ti ti-chevron-right" aria-hidden="true"/></button>}
+    <details><summary>Все занятия</summary><div className="stack">
     <p>Переходи дальше, когда уверенно выполняешь текущий этап. Можно повторить занятие или выбрать знакомый уровень.</p>
     {list.map(p=><button key={p.number} onClick={()=>open(p)}>{done.has(p.number)?'✓ ':''}{p.number}. {p.title}<br/><small>{p.rounds} × {p.steps.length} упр. · {p.gear}</small></button>)}</div></details>
     {coached.map(p=><button key={p.title} onClick={()=>open(p)}><small>Отдельно · только с тренером</small><br/>{p.title} →</button>)}

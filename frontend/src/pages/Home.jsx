@@ -285,7 +285,6 @@ export default function Home({ user, onOpenAI, onTabChange, demo = false }) {
         </div>
       </div>
 
-      <MyClub navigate={onTabChange} />
       {failed&&<p role="alert">Хранилище недоступно. Записи только до закрытия страницы.</p>}
       {prefs.food===1&&<div className="card">Белок сегодня · <b>{Math.round(stats.protein||0)} г</b></div>}
       {prefs.food===0&&(
@@ -332,6 +331,7 @@ export default function Home({ user, onOpenAI, onTabChange, demo = false }) {
           <i className="ti ti-chevron-right" style={{ color: '#5a8a2a', fontSize: 18 }} />
         </div>
 
+        <MyClub navigate={onTabChange} />
         <div className="section-header"><h3>Трекеры</h3></div>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
           {[

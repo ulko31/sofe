@@ -169,26 +169,38 @@ export default function Workouts({ user, onTabChange, onBack, demo = false }) {
       </div>
 
       <Training />
-      <section className="club panel">
-        <h3>Видео · {active}</h3>
-        <strong>{title}</strong>
-        {playing===id?<iframe title={title} style={{width:'100%',aspectRatio:'16/9',border:0,borderRadius:14}} allowFullScreen src={'https://www.youtube-nocookie.com/embed/'+id}/>:<button className="green" onClick={()=>play(id)}>▶ Смотреть здесь</button>}
-        <a target="_blank" rel="noreferrer" href={'https://www.youtube.com/watch?v='+id}>Открыть на YouTube ↗</a>
-        <small>Дополнительное видео на английском. В программу не засчитывается.</small>
-        {!!workouts.length&&<button onClick={()=>openArchive(archive?null:active)}>{archive?'Вернуться к моему спорту':'Вся видеотека SOFE'}</button>}
+      <section className="video-section">
+        <div className="section-header"><h3>Видео по теме</h3>
+          {playing===id&&<button className="video-collapse" onClick={()=>play('')}>Свернуть</button>}
+        </div>
+        {playing===id?<div className="video-player">
+          <iframe title={title} allow="autoplay; encrypted-media; picture-in-picture" allowFullScreen src={'https://www.youtube-nocookie.com/embed/'+id+'?autoplay=1&playsinline=1'}/>
+          <a target="_blank" rel="noopener noreferrer" href={'https://www.youtube.com/watch?v='+id}>Открыть на YouTube</a>
+        </div>:<button className="film-card" aria-label={'Смотреть: '+title} onClick={()=>play(id)}>
+          <span className="film-cover">
+            <img key={id} alt="" src={'https://i.ytimg.com/vi/'+id+'/mqdefault.jpg'} onError={e=>{
+              const img=e.currentTarget
+              if(img.src.includes('mqdefault'))img.src='https://img.youtube.com/vi/'+id+'/hqdefault.jpg'
+              else img.hidden=true
+            }}/>
+            <svg aria-hidden="true" width="32" height="32" viewBox="0 0 32 32"><circle cx="16" cy="16" r="16" fill="#16121a" fillOpacity=".56"/><path d="M13 10.5 22 16l-9 5.5Z" fill="white"/></svg>
+          </span>
+          <span className="film-info"><b>{title}</b><small>{active} · На английском</small></span>
+        </button>}
+        {!!workouts.length&&<button className="video-collapse" onClick={()=>openArchive(archive?null:active)}>{archive?'Вернуться к моему спорту':'Вся видеотека SOFE'}</button>}
       </section>
       {/* Filters */}
-      <div style={{ display: 'flex', gap: 8, overflowX: 'auto', margin: '0 -16px', padding: '0 16px 4px' }}>
+      {archive&&<div style={{ display: 'flex', gap: 8, overflowX: 'auto', margin: '0 -16px', padding: '0 16px 4px' }}>
         {archive&&filters.map(f => (
           <button key={f} onClick={() => { haptic('light'); setFilter(f) }}
             style={{ flexShrink: 0, padding: '7px 16px', borderRadius: 20, fontSize: 12, fontWeight: 700, cursor: 'pointer', fontFamily: 'Nunito, sans-serif', border: 'none', background: filter === f ? 'var(--pink)' : 'var(--white)', color: filter === f ? 'white' : 'var(--text-muted)', transition: 'all 0.15s' }}>
             {f}
           </button>
         ))}
-      </div>
+      </div>}
 
       {/* Workout list */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+      {(archive||workoutError||filtered.length>0)&&<div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         {workoutError && (
           <div role="alert" style={{ textAlign: 'center', padding: 24, color: 'var(--text-muted)', fontSize: 13 }}>
             Не удалось загрузить тренировки. Уже добавленные тренировки не потеряны.
@@ -229,7 +241,7 @@ export default function Workouts({ user, onTabChange, onBack, demo = false }) {
             </div>
           </div>
         ))}
-      </div>
+      </div>}
 
       {/* Gyms section */}
       <div className="section-header">
