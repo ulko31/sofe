@@ -1,22 +1,32 @@
+import Report from '../Report.jsx'
+import {useClub,read} from '../Club'
+import {datesFor} from '../report.js'
 import { useState, useEffect } from 'react'
 import { useTelegram } from '../hooks/useTelegram'
 import api from '../utils/api'
 
-export default function Progress({ user, onBack }) {
+export default function Progress({ user, onBack, demo }) {
+  const [section,select]=useState('Питание')
+  const {prefs}=useClub()
+  const [failed,fail]=useState(false)
   const { haptic } = useTelegram()
   const [period, setPeriod] = useState('week')
   const [data, setData] = useState([])
   const [loading, setLoading] = useState(true)
   const [summary, setSummary] = useState(null)
 
-  useEffect(() => { loadData() }, [period])
-
-  const loadData = async () => {
-    setLoading(true)
+  const days=period==='week'?7:period==='month'?30:90
+  const dates=datesFor(days)
+  useEffect(()=>{
+    let current=true
+    async function loadData(){
+    setLoading(true);fail(false);setData([]);setSummary(null)
     try {
-      const days = period === 'week' ? 7 : period === 'month' ? 30 : 90
-      const res = await api.get(`/nutrition/history?days=${days}`)
-      const history = res.data || []
+      const history=demo?dates.map(date=>{
+        const {stats,meals}=read('sofe:guest:diary:'+date,{})
+        return {consumed:0,protein:0,fat:0,carbs:0,...stats,date,names:(meals||[]).map(m=>m.name)}
+      }):(await api.get('/nutrition/history',{params:{days,end:dates.at(-1)}})).data
+      if(!current)return
       setData(history)
 
       // Calculate summary
@@ -31,9 +41,12 @@ export default function Progress({ user, onBack }) {
       } else {
         setSummary(null)
       }
-    } catch(e) { setData([]) }
-    finally { setLoading(false) }
-  }
+     } catch(e) { if(current)fail(true) }
+    finally { if(current)setLoading(false) }
+    }
+    loadData()
+    return ()=>{current=false}
+  },[period,demo])
 
   const goal = user?.calories || 2000
   const maxVal = data.length ? Math.max(...data.map(d => d.consumed || 0), goal) : goal
@@ -53,11 +66,11 @@ export default function Progress({ user, onBack }) {
         {onBack && <button onClick={onBack} style={{ color: 'white', fontSize: 22, background: 'none', border: 'none', cursor: 'pointer' }}>←</button>}
         <div>
           <div style={{ color: 'white', fontWeight: 900, fontSize: 18 }}>Прогресс</div>
-          <div style={{ color: 'rgba(255,255,255,0.8)', fontSize: 12 }}>Статистика питания</div>
+          <div style={{ color: 'rgba(255,255,255,0.8)', fontSize: 12 }}>Питание, спорт и здоровье</div>
         </div>
       </div>
 
-      <div style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 14 }}>
+      <div style={{ padding: '16px 16px 110px', display: 'flex', flexDirection: 'column', gap: 14 }}>
         {/* Period selector */}
         <div style={{ display: 'flex', gap: 8, background: 'var(--white)', borderRadius: 12, padding: 4 }}>
           {[['week','7 дней'], ['month','30 дней'], ['quarter','90 дней']].map(([p, l]) => (
@@ -68,12 +81,13 @@ export default function Progress({ user, onBack }) {
           ))}
         </div>
 
-        {loading ? (
+        <Report section={section} select={select} rows={data} dates={dates} history={prefs.history} user={user}/>
+        {section==="Питание"&&prefs.food===0&&(loading ? (
           <div style={{ textAlign: 'center', padding: 40 }}><div className="spinner" style={{ margin: '0 auto' }} /></div>
-        ) : data.length === 0 ? (
+        ) : failed ? <p>Не удалось загрузить питание</p> : !summary ? (
           <div style={{ textAlign: 'center', padding: 40, color: 'var(--text-muted)' }}>
             <div style={{ fontSize: 48, marginBottom: 12 }}>📊</div>
-            <div style={{ fontWeight: 700 }}>Нет данных за этот период</div>
+            <div style={{ fontWeight: 700 }}>Пока нет записей калорий</div>
             <div style={{ fontSize: 13, marginTop: 8 }}>Начни записывать питание на главном экране</div>
           </div>
         ) : (
@@ -134,17 +148,6 @@ export default function Progress({ user, onBack }) {
               </div>
             </div>
 
-            {/* Weight tracking */}
-            {user?.weight && (
-              <div className="card">
-                <div style={{ fontSize: 13, fontWeight: 800, marginBottom: 8 }}>Вес</div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                  <div style={{ fontSize: 36, fontWeight: 900, color: 'var(--pink)' }}>{user.weight}</div>
-                  <div style={{ fontSize: 13, color: 'var(--text-muted)' }}>кг · текущий вес<br/>Обнови в профиле если изменился</div>
-                </div>
-              </div>
-            )}
-
             {/* Daily breakdown */}
             <div>
               <div style={{ fontSize: 14, fontWeight: 800, marginBottom: 10 }}>По дням</div>
@@ -165,7 +168,7 @@ export default function Progress({ user, onBack }) {
               ))}
             </div>
           </>
-        )}
+        ))}
       </div>
     </div>
   )

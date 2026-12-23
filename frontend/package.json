@@ -9,14 +9,18 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@vercel/schedules": "^0.0.3",
+    "@tesseract.js-data/eng": "^1.0.0",
+    "@tesseract.js-data/rus": "^1.0.0",
     "@twa-dev/sdk": "^7.10.0",
+    "@vercel/schedules": "^0.0.3",
     "@zxing/browser": "0.1.5",
+    "@zxing/library": "0.21.3",
     "axios": "^1.6.7",
+    "pdfjs-dist": "^5.4.624",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
     "react-router-dom": "^6.22.0",
-    "@zxing/library": "0.21.3"
+    "tesseract.js": "^6.0.1"
   },
   "devDependencies": {
     "@types/react": "^18.2.55",

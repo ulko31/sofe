@@ -1,3 +1,8 @@
+import {extra} from '../videos'
+import {progress} from '../program'
+import {useClub} from '../Club'
+import {films,tagged} from '../program'
+import { Training } from '../Club'
 import { useState, useEffect } from 'react'
 import { useTelegram } from '../hooks/useTelegram'
 import api from '../utils/api'
@@ -47,11 +52,7 @@ export default function Workouts({ user, onTabChange, onBack, demo = false }) {
 
   useEffect(() => {
     if (demo) {
-      setWorkouts([
-        {id:'demo-1',name:'Мягкая растяжка',type:'Stretching',duration:20,format:'Видео',level:'Начальный',instructor:'SOFE'},
-        {id:'demo-2',name:'Утренняя активность',type:'FIT',duration:15,format:'Видео',level:'Для всех',instructor:'SOFE'},
-        {id:'demo-3',name:'Йога и баланс',type:'Йога',duration:25,format:'Видео',level:'Начальный',instructor:'SOFE'}
-      ])
+      setWorkouts([])
       setLoading(false)
       return
     }
@@ -68,7 +69,22 @@ export default function Workouts({ user, onTabChange, onBack, demo = false }) {
     }).finally(() => setLoading(false))
   }, [reloadKey, demo])
 
-  const filtered = filter === 'Все' ? workouts : workouts.filter(w => w.type === filter)
+  const {active,prefs,save}=useClub()
+  const [archiveFor,openArchive]=useState(null)
+  const archive=archiveFor===active
+  const [playing,play]=useState('')
+  useEffect(()=>{openArchive(null);play('')},[active])
+  const playlist=[films[active],...extra[active]]
+  const {done}=progress(prefs,active)
+  const completed=new Set(prefs.history.filter(h=>h.sport===active&&h.video).map(h=>h.video))
+  const level=Math.min(3,Math.max(Math.floor(done.size/2),completed.size))
+  const stage=[0,1,2,3].map(i=>(level+i)%4).find(i=>!completed.has(playlist[i][0]))??3
+  const [picked,pickVideo]=useState(null)
+  const idx=picked?.sport===active?picked.idx:stage
+  const [id,title]=playlist[idx]
+  const todayKey=new Date().toLocaleDateString('sv-SE')
+  const recorded=prefs.history.some(h=>h.video===id&&h.date===todayKey)
+  const filtered=archive ? workouts.filter(w=>filter==='Все'||w.type===filter) : workouts.filter(w=>w.video_url&&tagged(w,active))
 
   const [showGymSelect, setShowGymSelect] = useState(false)
   const [pendingWorkout, setPendingWorkout] = useState(null)
@@ -93,8 +109,9 @@ export default function Workouts({ user, onTabChange, onBack, demo = false }) {
       await api.post('/workouts/log', {
         workout_id: pendingWorkout?.id,
         gym_id: gymId,
-        date: new Date().toISOString().split('T')[0]
+        date: new Date().toLocaleDateString('sv-SE')
       })
+      save({history:[{sport:pendingWorkout?.type||'Видео',title:pendingWorkout?.name||'Видеотренировка',date:new Date().toLocaleDateString('sv-SE')},...prefs.history]})
       if (gymId) {
         setGyms(g => g.map(x => x.id === gymId
           ? { ...x, used_sessions: (x.used_sessions || 0) + 1 }
@@ -163,25 +180,56 @@ export default function Workouts({ user, onTabChange, onBack, demo = false }) {
         <h2 style={{ fontSize: 20, fontWeight: 900 }}>Тренировки</h2>
       </div>
 
+      <Training />
+      <section className="video-section">
+        <div className="section-header"><h3>Видео · {completed.size} из 4</h3>
+          {playing===id&&<button className="video-collapse" onClick={()=>play('')}>Свернуть</button>}
+        </div>
+        {playing===id?<div className="video-player">
+          <iframe title={title} allow="autoplay; encrypted-media; picture-in-picture" allowFullScreen src={'https://www.youtube-nocookie.com/embed/'+id+'?autoplay=1&playsinline=1'}/>
+          <a target="_blank" rel="noopener noreferrer" href={'https://www.youtube.com/watch?v='+id}>Открыть на YouTube</a>
+        </div>:<button className="film-card" aria-label={'Смотреть: '+title} onClick={()=>play(id)}>
+          <span className="film-cover">
+            <img key={id} alt="" src={'https://i.ytimg.com/vi/'+id+'/mqdefault.jpg'} onError={e=>{
+              const img=e.currentTarget
+              if(img.src.includes('mqdefault'))img.src='https://img.youtube.com/vi/'+id+'/hqdefault.jpg'
+              else img.hidden=true
+            }}/>
+            <svg aria-hidden="true" width="32" height="32" viewBox="0 0 32 32"><circle cx="16" cy="16" r="16" fill="#16121a" fillOpacity=".56"/><path d="M13 10.5 22 16l-9 5.5Z" fill="white"/></svg>
+          </span>
+          <span className="film-info"><b>{title}</b><small>{active} · На английском</small></span>
+        </button>}
+        <div className="club">
+          <button className="green" disabled={recorded} onClick={()=>{
+            save({history:[{sport:active,title,date:todayKey,video:id},...prefs.history]})
+            pickVideo({sport:active,idx});play('')
+          }}>{recorded?'Записано сегодня':'Выполнила тренировку по видео'}</button>
+          <small>Рекомендация меняется по этапам курса и отметкам о выполнении. Если YouTube просит вход, можно пройти курс выше без видео.</small>
+          <div className="stack">{playlist.map(([key,label],i)=><button key={key} className={idx===i?'green':''} onClick={()=>{pickVideo({sport:active,idx:i});play(key)}}>
+            <span style={{display:'flex',gap:10,alignItems:'center'}}><img width="74" height="43" style={{borderRadius:7}} alt="" src={'https://i.ytimg.com/vi/'+key+'/mqdefault.jpg'}/><span>{label}<br/><small>{completed.has(key)?'Пройдено':stage===i?'Следующее видео':'Видео '+(i+1)}</small></span></span>
+          </button>)}</div>
+        </div>
+        {!!workouts.length&&<button className="video-collapse" onClick={()=>openArchive(archive?null:active)}>{archive?'Вернуться к моему спорту':'Вся видеотека SOFE'}</button>}
+      </section>
       {/* Filters */}
-      <div style={{ display: 'flex', gap: 8, overflowX: 'auto', margin: '0 -16px', padding: '0 16px 4px' }}>
-        {filters.map(f => (
+      {archive&&<div style={{ display: 'flex', gap: 8, overflowX: 'auto', margin: '0 -16px', padding: '0 16px 4px' }}>
+        {archive&&filters.map(f => (
           <button key={f} onClick={() => { haptic('light'); setFilter(f) }}
             style={{ flexShrink: 0, padding: '7px 16px', borderRadius: 20, fontSize: 12, fontWeight: 700, cursor: 'pointer', fontFamily: 'Nunito, sans-serif', border: 'none', background: filter === f ? 'var(--pink)' : 'var(--white)', color: filter === f ? 'white' : 'var(--text-muted)', transition: 'all 0.15s' }}>
             {f}
           </button>
         ))}
-      </div>
+      </div>}
 
       {/* Workout list */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+      {(archive||workoutError||filtered.length>0)&&<div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         {workoutError && (
           <div role="alert" style={{ textAlign: 'center', padding: 24, color: 'var(--text-muted)', fontSize: 13 }}>
             Не удалось загрузить тренировки. Уже добавленные тренировки не потеряны.
             <button className="btn-outline" style={{ display: 'block', margin: '12px auto' }} onClick={() => { setLoading(true); setReloadKey(k => k + 1) }}>Повторить загрузку</button>
           </div>
         )}
-        {!workoutError && filtered.length === 0 && (
+        {archive && !workoutError && filtered.length === 0 && (
           <div style={{ textAlign: 'center', padding: 32, color: 'var(--text-muted)', fontSize: 13 }}>
             <div style={{ fontSize: 40, marginBottom: 8 }}>💪</div>
             Тренировки появятся после добавления в Панели администратора
@@ -215,7 +263,7 @@ export default function Workouts({ user, onTabChange, onBack, demo = false }) {
             </div>
           </div>
         ))}
-      </div>
+      </div>}
 
       {/* Gyms section */}
       <div className="section-header">

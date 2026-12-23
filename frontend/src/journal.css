@@ -1,0 +1,8 @@
+.journal,.journal .stack,.journal details,.journal label{min-width:0;overflow-wrap:anywhere;grid-template-columns:minmax(0,1fr)}
+.journal input:not([type=checkbox]),.journal textarea,.journal select{display:block;width:100%;max-width:100%;min-width:0;border:1px solid #ece5e6;border-radius:12px;padding:10px;background:#faf9f7;color:#382831;font:16px Nunito,sans-serif;margin:4px 0}
+.journal .stack{margin-top:8px}
+.journal .line{flex-wrap:wrap}
+.journal summary{font-weight:750}
+.journal label{font-weight:650;font-size:13px}
+.journal .strip button[aria-pressed=true]:after{content:none}
+.journal .strip button{padding:9px 10px}

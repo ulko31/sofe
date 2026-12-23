@@ -1,3 +1,4 @@
+import {Lab} from '../Lab'
 import { useState, useEffect, useRef } from 'react'
 import { useTelegram } from '../hooks/useTelegram'
 import api from '../utils/api'
@@ -96,6 +97,7 @@ export default function AIAssistant({ user, onBack, demo = false }) {
         </div>
       </div>
 
+      <div className="club" style={{margin:12}}><details><summary>Разобрать анализы · фото или PDF</summary><Lab assistant demo={demo}/></details></div>
       {/* Messages */}
       <div ref={messagesRef} style={{ flex: 1, overflowY: 'auto', padding: '16px', display: 'flex', flexDirection: 'column', gap: 12, minHeight: 200 }}>
         {messages.map((msg, i) => (
