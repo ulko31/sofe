@@ -84,7 +84,8 @@ export default function Report({history,dates,rows,user,section,select}){
  {section==='Питание'?<Food rows={rows} dates={dates}/>:section==='Анализы'?<Lab rows={rows} dates={dates}/>:section==='Тренировки'?<>
  <h3>Завершено · {sessions.length}</h3><p>Активных дней: {activeDays} · По видео: {sessions.filter(s=>s.video).length}</p>
  {counts.map(([n,c])=><div className="line" key={n}>{n}<b>{c}</b></div>)}
- {sessions.map((h,i)=><p key={i}>{h.date} · {h.title}</p>)}
+ <p>Вне курса: {sessions.filter(h=>h.metric).reduce((a,h)=>a+h.metric.minutes,0)} мин по личным записям</p>
+ {sessions.map((h,i)=><p key={i}>{h.date} · {h.sport} · {h.title}</p>)}
  <small>Повторные занятия учитываются в отчёте отдельно.</small>
  </>:section==='Тело'?<Journal key="body" id="body" items={body} dates={dates} user={user}/>:<Journal key="health" id="health" items={health} dates={dates}/>}
  <small>Личные отметки и цели остаются в этом браузере. При очистке данных они исчезнут.</small>

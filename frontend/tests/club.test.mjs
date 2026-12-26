@@ -25,3 +25,19 @@ test('repeat and supervised sessions do not skip levels or affect other sports',
   assert.equal(tagged({name:'Тайский бокс'},'Бокс'),false)
   assert.equal(tagged({type:'Пилатес'},sport),false)
 })
+
+import {catalogue,queries} from '../src/places.js'
+import {extra} from '../src/videos.js'
+test('branches survive reverse order, missing coordinates and malformed tags',()=>{
+ const rows=catalogue([{parent_id:1,id:2,address:'Second',tags:'Йога'}, {id:1,name:'Club',type:'studio',address:'First',tags:'["Йога"]'}])
+ const club=rows.filter(r=>r.name==='Club')
+ assert.equal(club.length,2)
+ assert.ok(club.every(r=>r.type==='studio'&&r.tags.includes('Йога')&&r.lookup))
+})
+test('city queries and distinct videos for every direction',()=>{
+ for(const sport of names){
+  assert.ok(queries[sport])
+  assert.equal(new Set([films[sport],...extra[sport]].map(x=>x[0])).size,4)
+ }
+ for(const sport of ['Тайский бокс','Силовые','Йога','Горные лыжи'])assert.ok(additions.filter(a=>a.tags.includes(sport)).length>=3)
+})

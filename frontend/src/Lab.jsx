@@ -17,6 +17,7 @@ export function Lab({rows=[],dates,assistant,demo}){
  const [name,pick]=useState('Ферритин'),[unit,units]=useState('нг/мл')
  const [input,change]=useState(['','','']),[date,choose]=useState(dayKey)
  const [text,show]=useState(''),[page,setPage]=useState(1),[busy,wait]=useState(false)
+ const [question,ask]=useState('')
  const [reply,answer]=useState(''),[note,status]=useState(''),[custom,set]=useState('')
  const key=name==='Другой'?custom.trim():name
  const result=compare(...input)
@@ -40,7 +41,7 @@ export function Lab({rows=[],dates,assistant,demo}){
  async function explain(){
   wait(true)
   try{
-   const res=await api.post('/ai/chat',{message:'Объясни простыми словами значение показателя и сравни только с диапазоном бланка. Без диагноза, назначений, доз и выводов о нехватке продуктов. Какие вопросы задать врачу? '+name+': '+input[0]+' '+unit+', диапазон '+input[1]+'–'+input[2],history:[]})
+   const res=await api.post('/ai/chat',{lab:true,message:'Объясни простыми словами значение показателя и сравни только с диапазоном бланка. Без диагноза, назначений, доз и выводов о нехватке продуктов. Какие вопросы задать врачу? '+name+': '+input[0]+' '+unit+', диапазон '+input[1]+'–'+input[2]+'. Вопрос: '+question.trim(),history:[]})
    answer(res.data.reply||'Нет ответа от ассистента')
   }catch{answer('Ассистент недоступен. Сравнение с бланком работает на устройстве.')}
   finally{wait(false)}
@@ -73,8 +74,11 @@ export function Lab({rows=[],dates,assistant,demo}){
  <button className="green" disabled={!valid} onClick={()=>{
   save({results:[{date,key,unit:unit.trim(),input,id:crypto.randomUUID()},...journal]});status('Запись добавлена');change(['','','']);answer('')
  }}>Сверила с бланком · сохранить</button>
+ {assistant&&!demo&&details&&valid&&result&&unit!==details[3]&&<p>Пояснение ИИ доступно только для бланков в {details[3]}. Не заменяй единицы без пересчёта.</p>}
+ {assistant&&demo&&<p>В демо доступны справка и сравнение с бланком. Вопросы ИИ доступны в Telegram после входа.</p>}
  {assistant&&!demo&&details&&valid&&result&&unit===details[3]&&<>
- <p>По кнопке ниже SOFE передаст сервису Groq название, результат, единицы и границы, без файла. Ответ ИИ может содержать ошибки.</p>
+ <label>Что хочешь уточнить?<textarea maxLength={400} rows={2} placeholder="Что обсудить с врачом? Без имени и контактов" value={question} onChange={e=>{ask(e.target.value);answer('')}}/></label>
+ <p>По кнопке ниже SOFE передаст сервису Groq твой вопрос, название, результат, единицы и границы, без файла. Ответ ИИ может содержать ошибки.</p>
  <button onClick={explain}>Отправить эти значения и объяснить</button></>}
  </fieldset>
  <p role="status">{note}</p>{reply&&<p style={{whiteSpace:'pre-wrap'}}>{reply}</p>}

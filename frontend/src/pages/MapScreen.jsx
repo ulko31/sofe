@@ -1,4 +1,4 @@
-import {additions,foodQueries,searchLink} from '../places'
+import {catalogue,queries,additions,foodQueries,searchLink} from '../places'
 import { useClub } from '../Club'
 import { matches } from '../sports'
 import { useState, useEffect, useRef } from 'react'
@@ -17,15 +17,20 @@ const CATEGORIES = [
 ]
 
 export default function MapScreen({ user, demo = false }) {
-  const {chosen,active,prefs,focus}=useClub()
+  const {chosen,active:current,prefs}=useClub()
+  const [active,focus]=useState(current)
+  const [city,setCity]=useState(true)
+  const [area,locate]=useState('')
+  const [district,enter]=useState('')
   const [unavailable,fail]=useState(false)
   const [fallback,setFallback]=useState(!YANDEX_KEY)
   const [cafe,pickCafe]=useState(foodQueries[prefs.food])
   const [category, setCategory] = useState('all')
   const query=category==='cafe'?cafe:category==='spa'?'Спа':active
-  const term='Санкт-Петербург '+query
+  const searchCity=city&&category!=='friends'
+  const term=['Санкт-Петербург',area,category==='all'?'спортивные клубы':category==='studio'?queries[active]:query].join(' ')
   const [marked,mark]=useState('')
-  const [mine,filterMine]=useState(false)
+
   const { haptic } = useTelegram()
   const mapRef = useRef(null)
   const mapInstanceRef = useRef(null)
@@ -38,15 +43,11 @@ export default function MapScreen({ user, demo = false }) {
 
   // Load places from public API
   useEffect(() => {
-    const catalogue=demo
+    const request=demo
       ? fetch('https://sofe-1615.onrender.com/api/places',{credentials:'omit',signal:globalThis.AbortSignal?.timeout?.(45000)}).then(r=>r.json()).then(data=>({data}))
       : api.get('/places')
-    catalogue.then(r => {
-      setPlaces(Array.isArray(r.data) ? r.data.map(p => ({
-        ...p,
-        coords: [parseFloat(p.lat) || 0, parseFloat(p.lng) || 0],
-        tags: Array.isArray(p.tags) ? p.tags : JSON.parse(p.tags || '[]')
-      })).filter(p => p.coords[0] !== 0) : [])
+    request.then(r => {
+      setPlaces(Array.isArray(r.data)?r.data:[])
     }).catch(() => fail(true)).finally(() => setLoading(false))
 
     if(demo)return
@@ -55,19 +56,7 @@ export default function MapScreen({ user, demo = false }) {
     }).catch(() => {})
   }, [demo])
 
-  // Group places by parent (for chains)
-  const groupedPlaces = places.reduce((acc, p) => {
-    if (!p.parent_id) {
-      if (!acc[p.id]) acc[p.id] = { ...p, branches: [] }
-    } else {
-      if (!acc[p.parent_id]) acc[p.parent_id] = { branches: [] }
-      acc[p.parent_id].branches = acc[p.parent_id].branches || []
-      acc[p.parent_id].branches.push(p)
-    }
-    return acc
-  }, {})
-  const saved = Object.values(groupedPlaces).filter(p=>p.name)
-  const placesGrouped=[...saved,...additions.filter(a=>!saved.some(b=>a.name===b.name&&a.address===b.address))]
+  const placesGrouped=catalogue(places)
 
   const friendPlaces = friends.map(f => ({
     id: 'f_' + f.id, type: 'friends',
@@ -82,9 +71,10 @@ export default function MapScreen({ user, demo = false }) {
     : category === 'friends' ? friendPlaces
     : placesGrouped.filter(p => p.type === category)
 
-  const filtered=mine?candidates.filter(p=>p.type==='friends'||(p.type==='cafe'?(category==='cafe'||prefs.food!==3):p.lookup?p.tags.includes(active):matches(p,[active]))):candidates
+  const filtered=category==='studio'?candidates.filter(p=>p.tags.includes(active)||matches(p,[active])&&!(active==='Бокс'&&matches(p,['Тайский бокс']))):candidates
+  const listOnly=fallback&&!searchCity&&!selected&&category!=='friends'
   const pins=filtered.filter(p=>p.coords&&p.type!=='friends').map(p=>p.coords[1]+','+p.coords[0]+',pm2rdm').slice(0,40)
-  const widget='https://yandex.ru/map-widget/v1/?'+new URLSearchParams(marked?{text:marked}:pins.length?{ll:'30.315,59.938',z:10,pt:pins.join('~')}:{text:term})
+  const widget='https://yandex.ru/map-widget/v1/?'+new URLSearchParams(searchCity?{text:term}:marked?{text:marked}:pins.length?{ll:'30.315,59.938',z:10,pt:pins.join('~')}:{ll:'30.315,59.938',z:10})
   // Load Yandex Maps
   useEffect(() => {
     if (!YANDEX_KEY) return
@@ -125,7 +115,8 @@ export default function MapScreen({ user, demo = false }) {
     if (!mapInstanceRef.current || !window.ymaps) return
     mapInstanceRef.current.geoObjects.removeAll()
     renderMarkers(mapInstanceRef.current, filtered)
-  }, [category, places, friends, mine, active, userLocation])
+    if(!searchCity)mapInstanceRef.current.container.fitToViewport()
+  }, [category, places, friends, active, userLocation, searchCity])
 
   const generation=useRef(0)
   function renderMarkers(map, items) {
@@ -187,8 +178,8 @@ export default function MapScreen({ user, demo = false }) {
       <div style={{ padding: '48px 16px 12px', background: 'var(--white)', borderBottom: '0.5px solid var(--border)', flexShrink: 0 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
         <h2 style={{ fontSize: 20, fontWeight: 900 }}>Карта</h2>
-        <button onClick={() => {
-          navigator.geolocation?.getCurrentPosition(
+        <button hidden={fallback||searchCity} onClick={() => {
+          setCity(false);navigator.geolocation?.getCurrentPosition(
             pos => {
               setUserLocation([pos.coords.latitude, pos.coords.longitude])
               if (mapInstanceRef.current) mapInstanceRef.current.setCenter([pos.coords.latitude, pos.coords.longitude], 14)
@@ -201,7 +192,7 @@ export default function MapScreen({ user, demo = false }) {
       </div>
         <div style={{ display: 'flex', gap: 8, overflowX: 'auto' }}>
           {CATEGORIES.map(cat => (
-            <button key={cat.id} onClick={() => { haptic('light'); setCategory(cat.id); setSelected(null);mark(cat.id==='cafe'?'Санкт-Петербург '+cafe:'');filterMine(false) }}
+            <button key={cat.id} onClick={() => { haptic('light'); setCategory(cat.id); setSelected(null);mark('') }}
               style={{ flexShrink: 0, padding: '7px 14px', borderRadius: 20, fontSize: 12, fontWeight: 700, cursor: 'pointer', fontFamily: 'Nunito, sans-serif', whiteSpace: 'nowrap', border: 'none', background: category === cat.id ? 'var(--pink)' : 'var(--bg)', color: category === cat.id ? 'white' : 'var(--text-muted)', transition: 'all 0.15s' }}>
               {cat.icon} {cat.label}
             </button>
@@ -210,20 +201,24 @@ export default function MapScreen({ user, demo = false }) {
       </div>
 
       <div className="club" style={{padding:'6px 12px',gap:6}}>
-        <div className="line">
-        <button style={{fontSize:12,padding:8}} aria-pressed={mine} onClick={()=>{mark('');setSelected(null);filterMine(v=>!v)}}>{mine?'Показать все':'По моим интересам'}</button>
-        {category==='cafe'?<select aria-label="Поиск кафе" value={cafe} onChange={e=>{pickCafe(e.target.value);mark('Санкт-Петербург '+e.target.value);setSelected(null)}}>
-          {[...foodQueries,'Завтраки','Боулы','Вегетарианское кафе'].map(t=><option key={t}>{t}</option>)}</select>:
-        <select aria-label="Спорт на карте" value={active} onChange={e=>{focus(e.target.value);filterMine(true);mark('');setSelected(null);setCategory('studio')}}>
-          {[...new Set([...chosen,active,...additions.flatMap(p=>p.tags)])].filter(n=>n!=='Кафе').map(n=><option key={n}>{n}</option>)}</select>}
-        </div>
-        {category!=='friends'&&<a style={{fontSize:13}} target="_blank" rel="noreferrer" href={searchLink(term)}>Найти на Яндекс Картах · {query} ↗</a>}
-        {unavailable&&<small>Места из админки не загрузились. Показываем подборку SOFE.</small>}
+        {category!=='friends'&&<>
+        <div className="choices">{['Поиск по городу','Подборка SOFE'].map((t,i)=><button key={t} aria-pressed={city===(i===0)} onClick={()=>{setCity(i===0);setSelected(null);mark('')}}>{t}</button>)}</div>
+        {category==='cafe'&&city&&<select aria-label="Поиск кафе" value={cafe} onChange={e=>pickCafe(e.target.value)}>
+          {[...foodQueries,'Завтраки','Боулы','Вегетарианское кафе'].map(t=><option key={t}>{t}</option>)}</select>}
+        {(category==='studio'||category==='all')&&<select aria-label="Спорт на карте" value={category==='all'?'':active} onChange={e=>{focus(e.target.value);mark('');setSelected(null);setCategory('studio')}}>
+          {category==='all'&&<option disabled value="">Выбрать спорт</option>}
+          {[...new Set([...chosen,...Object.keys(queries)])].map(n=><option key={n}>{n}</option>)}</select>}
+        {city&&<><form className="line" onSubmit={e=>{e.preventDefault();locate(district.trim())}}>
+        <input style={{minWidth:0,flex:1,padding:10}} aria-label="Метро или район" placeholder="Метро или район Петербурга" value={district} onChange={e=>{enter(e.target.value);if(!e.target.value)locate('')}}/><button className="text">Найти</button></form>
+        <a style={{fontSize:13}} target="_blank" rel="noreferrer" href={searchLink(term)}>Открыть список в Яндекс Картах {area&&'· '+area} ↗</a></>}
+        </>}
+        {!searchCity&&unavailable&&<small>Места из админки не загрузились. Показываем подборку SOFE.</small>}
       </div>
-      <div style={{ flex: 1, position: 'relative', overflow: 'hidden' }}>
-        {fallback?<iframe title="Карта Петербурга" src={widget} style={{width:'100%',height:'100%',border:0}}/>:
-          <div ref={mapRef} style={{ width: '100%', height: '100%' }} />}
-        {!fallback && !mapLoaded && YANDEX_KEY && (
+      <div hidden={listOnly} style={{ flex: 1, minHeight:180, marginBottom:searchCity?84:0, position: 'relative', overflow: 'hidden' }}>
+        {searchCity&&<iframe title="Поиск Яндекса" src={widget} style={{width:"100%",height:"100%",border:0}}/>}
+        {fallback?searchCity?null:<iframe title="Карта Петербурга" src={widget} style={{width:'100%',height:'100%',border:0}}/>:
+          <div ref={mapRef} style={{ display:searchCity?'none':'block',width: '100%', height: '100%' }} />}
+        {!searchCity && !fallback && !mapLoaded && YANDEX_KEY && (
           <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', background: 'var(--bg)' }}>
             <div className="spinner" />
             <p style={{ color: 'var(--text-muted)', fontSize: 13, marginTop: 8 }}>Загружаем карту...</p>
@@ -232,8 +227,8 @@ export default function MapScreen({ user, demo = false }) {
       </div>
 
       {/* Places cards - horizontal scroll */}
-      {!selected && (
-        <div style={{ background: 'var(--white)', borderTop: '0.5px solid var(--border)', flexShrink: 0, paddingBottom: 100 }}>
+      {!searchCity && !selected && (
+        <div style={{ background: 'var(--white)', borderTop: '0.5px solid var(--border)', flexShrink: 0, flex:listOnly?1:undefined, overflowY:'auto', paddingBottom: 100 }}>
           {loading ? (
             <div style={{ padding: '12px 16px', color: 'var(--text-muted)', fontSize: 13 }}>Загрузка...</div>
           ) : filtered.length === 0 ? (
@@ -242,24 +237,24 @@ export default function MapScreen({ user, demo = false }) {
                 {category === 'friends' ? '👯 Нет подруг с геолокацией' : '📍 Нет мест в этой категории'}
               </div>
               {category !== 'friends' && (
-                <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 4 }}>Добавь места через Панель администратора</div>
+                <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 4 }}>Попробуй поиск по городу</div>
               )}
             </div>
           ) : (
             <>
               <div style={{ padding: '10px 16px 4px', fontSize: 12, fontWeight: 700, color: 'var(--text-muted)' }}>
-                {filtered.length} мест{filtered.length !== 1 ? '' : 'о'}
+                {category==='friends'?'Подруги':'Адреса SOFE'} · {filtered.length}
               </div>
-              <div style={{ display: 'flex', gap: 10, overflowX: 'auto', padding: '4px 16px 12px' }}>
+              <div style={{ display: listOnly?'grid':'flex', gap: 10, overflowX: 'auto', padding: '4px 16px 12px' }}>
                 {filtered.map(place => (
                   <div key={place.id} onClick={() => handlePlaceClick(place)}
-                    style={{ flexShrink: 0, width: 140, background: 'var(--bg)', borderRadius: 12, padding: 12, cursor: 'pointer', border: '0.5px solid var(--border)' }}>
-                    <div style={{ fontSize: 24, marginBottom: 6 }}>{place.emoji}</div>
+                    style={{ flexShrink: 0, width: listOnly?'100%':140, background: 'var(--bg)', borderRadius: 12, padding: 12, cursor: 'pointer', border: '0.5px solid var(--border)' }}>
+                    <div style={{ display:listOnly?"none":"block",fontSize: 24, marginBottom: 6 }}>{place.emoji}</div>
                     <div style={{ fontSize: 12, fontWeight: 800, lineHeight: 1.3 }}>{place.name}</div>
-                    <div style={{ fontSize: 10, color: 'var(--text-muted)', marginTop: 3, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{place.address}</div>
+                    <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 3, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: listOnly?'normal':'nowrap' }}>{place.address}</div>
                     {place.rating > 0 && <div style={{ fontSize: 11, color: '#FFB347', marginTop: 4, fontWeight: 700 }}>★ {place.rating}</div>}
                     {place.branches?.length > 0 && (
-                      <div style={{ fontSize: 10, color: 'var(--pink)', marginTop: 4, fontWeight: 700 }}>+{place.branches.length} адреса</div>
+                      <div style={{ fontSize: 12, color: 'var(--pink)', marginTop: 4, fontWeight: 700 }}>+{place.branches.length} адреса</div>
                     )}
                   </div>
                 ))}
@@ -271,7 +266,7 @@ export default function MapScreen({ user, demo = false }) {
 
       {/* Selected place card */}
       {selected && (
-        <div style={{ position: 'absolute', bottom: 0, left: 0, right: 0, background: 'var(--white)', borderRadius: '20px 20px 0 0', padding: 20, boxShadow: '0 -4px 20px rgba(0,0,0,0.1)', zIndex: 10, paddingBottom: 'max(90px, env(safe-area-inset-bottom))' }}>
+        <div style={{ maxHeight:"68%",overflowY:"auto",position: 'absolute', bottom: 0, left: 0, right: 0, background: 'var(--white)', borderRadius: '20px 20px 0 0', padding: 20, boxShadow: '0 -4px 20px rgba(0,0,0,0.1)', zIndex: 10, paddingBottom: 'max(90px, env(safe-area-inset-bottom))' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 12 }}>
             <div style={{ display: 'flex', gap: 12, alignItems: 'center', flex: 1 }}>
               <div style={{ width: 48, height: 48, borderRadius: 12, background: selected.type === 'cafe' ? 'var(--green-light)' : selected.type === 'spa' ? '#F3E5F5' : selected.type === 'friends' ? '#FFF3E0' : 'var(--pink-light)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 24, flexShrink: 0 }}>
@@ -283,7 +278,7 @@ export default function MapScreen({ user, demo = false }) {
                 {selected.rating > 0 && <div style={{ fontSize: 12, color: '#FFB347', marginTop: 2 }}>★ {selected.rating}</div>}
               </div>
             </div>
-            <button onClick={() => setSelected(null)} style={{ color: 'var(--text-muted)', fontSize: 20, background: 'none', border: 'none', cursor: 'pointer', padding: 4 }}>
+            <button onClick={() => {setSelected(null);mark('')}} style={{ color: 'var(--text-muted)', fontSize: 20, background: 'none', border: 'none', cursor: 'pointer', padding: 4 }}>
               ×
             </button>
           </div>

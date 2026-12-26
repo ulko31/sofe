@@ -18,7 +18,7 @@ export function ClubRoot({account,children}){
   const [prefs,setPrefs]=useState(()=>read(key,defaults))
   const [editing,edit]=useState(!prefs.ready)
   const [warning,warn]=useState(false)
-  const [current,focus]=useState(null)
+  const [current,focus]=useState(prefs.lastSport||null)
   const chosen=[...prefs.now,...prefs.wish]
   const active=current||chosen[0]||names[0]
   function save(changes){
@@ -26,16 +26,16 @@ export function ClubRoot({account,children}){
     setPrefs(value)
     try{localStorage.setItem(key,JSON.stringify(value));warn(false)}catch{warn(true)}
   }
-  return <Club.Provider value={{prefs,chosen,active,focus,save,edit,account}}>
+  return <Club.Provider value={{prefs,chosen,active,focus:n=>{focus(n);save({lastSport:n})},save,edit,account}}>
     {warning&&<p role="alert">Хранилище недоступно. Изменения только до закрытия страницы.</p>}
-    {editing?<Setup initial={prefs} done={data=>{save({...data,ready:true});focus(null);edit(false);window.scrollTo(0,0)}} cancel={()=>edit(false)}/>:children}
+    {editing?<Setup initial={prefs} done={data=>{save({...data,ready:true,lastSport:null});focus(null);edit(false);window.scrollTo(0,0)}} cancel={()=>edit(false)}/>:children}
   </Club.Provider>
 }
 function Setup({initial,done,cancel}){
   const [p,set]=useState(initial)
   const [step,next]=useState(0)
   const field=['now','wish','food','extras'][step]
-  const items=[names,names.filter(n=>!p.now.includes(n)),modes,['Витамин D','Биотин','Креатин','Омега-3','Магний']][step]
+  const items=[names,names.filter(n=>!p.now.includes(n)),modes,['Витамин D','Биотин','Креатин','Омега-3','Магний','Креатин','Протеин','Электролиты','B12','Фолат','Железо','Кальций','Цинк','Коллаген']][step]
   function pick(n,i){
     if(step===2)return set({...p,food:i})
     const values=p[field].includes(n)?p[field].filter(t=>t!==n):[...p[field],n]
@@ -118,6 +118,47 @@ function Session({plan,close,complete}){
     </>}
   </div>
 }
+const metrics={
+ 'Горные лыжи':['Спуски','Над чем работала в поворотах?'],
+ 'Сноуборд':['Спуски','Какой кант отрабатывала?'],
+ 'Тайский бокс':['Раунды','Какая связка получилась?'],
+ 'Бокс':['Раунды','Как работала защита?'],
+ 'Вейкборд':['Удачные старты','Что получилось на воде?'],
+ 'Бег':['Километры','Где бежала?'],
+ 'Ходьба':['Километры','Какой маршрут понравился?'],
+ 'Велосипед':['Километры','Какой был рельеф?'],
+ 'Силовые':['Рабочий вес, кг','Упражнение, подходы и повторы'],
+ 'Плавание':['Метры','Стиль и длина бассейна'],
+ 'Барре':['Подходы','Какое движение отрабатывала?'],
+ 'Падел':['Геймы','Какой удар отрабатывала?'],
+ 'Теннис':['Геймы','Над чем работала на корте?'],
+ 'Пилатес':['Упражнения','Что стало легче контролировать?'],
+ 'Йога':['Асаны','Какая поза стала устойчивее?'],
+ 'Танцы':['Связки','Какой фрагмент выучила?']
+}
+function SportLog({sport}){
+ const {prefs,save}=useClub()
+ const [label,hint]=metrics[sport]
+ const logs=prefs.history.filter(h=>h.sport===sport&&h.metric)
+ const [msg,set]=useState('')
+ function add(e){
+  e.preventDefault()
+  const form=e.currentTarget,fields=new FormData(form)
+  const metric={label,value:Number(fields.get('value')),minutes:Number(fields.get('minutes')),note:fields.get('note').trim()}
+  const title=label+': '+metric.value+' · '+metric.minutes+' мин'+(metric.note?' · '+metric.note:'')
+  save({history:[{sport,metric,title,date:dayKey()},...prefs.history]})
+  form.reset();set('Записано в отчёт')
+ }
+ return <details><summary>Своя тренировка · {label.toLowerCase()}</summary>
+ <form onSubmit={add} className="journal stack">
+ <p>{sport} · сегодня. Для занятий вне курса SOFE.</p>
+ <div className="choices"><label>{label}<input required name="value" type="number" step={['Километры','Рабочий вес, кг'].includes(label)?'0.01':'1'} min="0" max="100000"/></label>
+ <label>Минуты<input type="number" min="1" max="1440" name="minutes" required/></label></div>
+ <label>{hint}<input name="note" maxLength="100"/></label>
+ <button className="green">Записать занятие</button><small role="status">{msg}</small>
+ {logs.slice(0,3).map((h,i)=><div className="line" key={i}><p>{h.date} · {h.title}</p><button className="text" type="button" onClick={()=>{save({history:prefs.history.filter(x=>x!==h)});set('Удалено')}}>Удалить</button></div>)}
+ </form></details>
+}
 export function Training(){
   const {prefs,chosen,active,focus,save,account}=useClub()
   const [plan,open]=useState(null),[notice,notify]=useState('')
@@ -135,6 +176,7 @@ export function Training(){
     <select aria-label="Вид спорта" value={active} onChange={e=>{focus(e.target.value);notify('')}}>
       {[...chosen,...names.filter(n=>!chosen.includes(n))].map(n=><option key={n} value={n}>{n}</option>)}
     </select>
+    <SportLog key={active} sport={active}/>
     {notice&&<p role="status">{notice}</p>}
     <div className="line"><strong>{next?'Следующее занятие':'Курс пройден'}</strong><small>{['База','Развитие','Закрепление','Завершено'][Math.floor(done.size/2)]} · {done.size} / 6</small></div>
     <div className="rail"><div style={{width:done.size/6*100+'%'}}/></div>
