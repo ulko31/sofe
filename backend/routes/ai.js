@@ -34,13 +34,14 @@ router.post('/chat', auth, async (req, res) => {
   if (!GROQ_TOKEN) return res.status(503).json({ error: 'AI not configured', message: 'ИИ временно не настроен' })
 
   try {
+    const lab=req.body.lab===true
     const today = new Date().toISOString().split('T')[0]
-    const meals = await query('SELECT calories FROM meals WHERE user_id = ? AND date = ?', [req.user.id, today])
+    const meals = lab?[]:await query('SELECT calories FROM meals WHERE user_id = ? AND date = ?', [req.user.id, today])
     const consumed = meals.reduce((sum, meal) => sum + Number(meal.calories || 0), 0)
 
     const messages = [
-      { role: 'system', content: buildSystemPrompt(req.user, { consumed }) },
-      ...history.slice(-6)
+      { role: 'system', content: lab?'Ответь по-русски кратко: значение показателя, сопоставление только с границами бланка и единицами, ограничения и вопросы врачу. Не ставь диагноз, не назначай препараты, анализы или дозировки, не делай выводов о дефиците продуктов и допустимой нагрузке. При противоречиях попроси сверить бланк.':buildSystemPrompt(req.user, { consumed }) },
+      ...(lab?[]:history).slice(-6)
         .filter(item => ['user', 'assistant'].includes(item?.role) && item?.content)
         .map(item => ({ role: item.role, content: String(item.content).slice(0, 2000) })),
       { role: 'user', content: cleanMessage.slice(0, 2000) }
@@ -55,14 +56,13 @@ router.post('/chat', auth, async (req, res) => {
       body: JSON.stringify({
         model: MODEL,
         messages,
-        max_tokens: 400,
-        temperature: 0.7
+        max_completion_tokens: lab?1400:900,
+        temperature: lab?0.2:0.7
       })
     })
 
     if (!response.ok) {
-      const details = await response.text()
-      console.error(`Groq chat error ${response.status}:`, details.slice(0, 500))
+      console.error('Groq chat error',response.status)
       if (response.status === 429) return res.status(429).json({ error: 'rate_limit', message: 'Слишком много запросов. Попробуй через минуту.' })
       if (response.status === 401 || response.status === 403) return res.status(503).json({ error: 'AI auth error', message: 'ИИ временно недоступен' })
       return res.status(502).json({ error: 'AI error', message: 'ИИ временно не ответил. Попробуй ещё раз.' })

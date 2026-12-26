@@ -1,0 +1,16 @@
+.journal,.journal .stack,.journal details,.journal label{min-width:0;overflow-wrap:anywhere;grid-template-columns:minmax(0,1fr)}
+.journal input:not([type=checkbox]),.journal textarea,.journal select{display:block;width:100%;max-width:100%;min-width:0;border:1px solid #ece5e6;border-radius:12px;padding:10px;background:#faf9f7;color:#382831;font:16px Nunito,sans-serif;margin:4px 0}
+.journal .stack{margin-top:8px}
+.journal .line{flex-wrap:wrap}
+.journal summary{font-weight:750}
+.journal label{font-weight:650;font-size:13px}
+.journal .strip button[aria-pressed=true]:after{content:none}
+.journal .strip button{padding:9px 10px}
+
+.journal .lab-upload{position:relative;display:flex;align-items:center;gap:12px;border-radius:16px;background:#fff2f6;padding:14px;cursor:pointer;color:#af204e;overflow:hidden}
+.journal .lab-upload input[type=file]{position:absolute;inset:0;opacity:0;height:100%;margin:0;cursor:pointer}
+.lab-upload:focus-within{outline:2px solid var(--pink)}
+.lab-upload span{flex:1;min-width:0}
+.lab-upload b,.lab-upload small{display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.lab-upload b{font-size:15px}.lab-upload small{margin-top:3px;font-size:12px}
+.lab-upload i:first-of-type{background:white;padding:9px;font-size:20px;border-radius:12px}

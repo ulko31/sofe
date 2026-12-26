@@ -27,6 +27,13 @@ async function getUser(telegramId) {
   return queryOne('SELECT * FROM users WHERE telegram_id = ?', [String(telegramId)])
 }
 
+async function sessionLine(id,date){
+  try{
+    const row=await queryOne('SELECT COUNT(*) AS n FROM workout_logs WHERE user_id=? AND date=?',[id,date])
+    return '\nТренировок: '+Number(row.n)
+  }catch{return ''}
+}
+
 async function getTodayStats(userId, dateOverride = null) {
   const today = dateOverride || new Date().toISOString().split('T')[0]
   const meals = await query('SELECT * FROM meals WHERE user_id = ? AND date = ?', [userId, today])
@@ -149,13 +156,15 @@ bot.onText(/\/today|📊 Статистика дня/, async (msg) => {
     return bot.sendMessage(msg.chat.id, '👋 Сначала зарегистрируйся в приложении!',
       { reply_markup: { inline_keyboard: openAppBtn() } })
   }
-  const { consumed, trackers } = await getTodayStats(user.id)
+  const today=new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Moscow'})
+  const { consumed, trackers } = await getTodayStats(user.id,today)
+  const training=await sessionLine(user.id,today)
   const goal = user.calories || 2000
   const remaining = Math.max(0, goal - consumed)
   const pct = Math.min(100, Math.round((consumed / goal) * 100))
   const bar = '█'.repeat(Math.round(pct / 10)) + '░'.repeat(10 - Math.round(pct / 10))
   await bot.sendMessage(msg.chat.id,
-    `📊 *Твой день, ${user.name?.split(' ')[0] || 'красотка'}!*\n\n🔥 Калории: *${consumed}* / ${goal} ккал\n${bar} ${pct}%\n✅ Осталось: *${remaining} ккал*\n\n💧 Вода: *${(trackers.water || 0).toFixed ? Number(trackers.water||0).toFixed(1) : 0} л*\n🏃 Шаги: *${trackers.steps || 0}*`,
+    `📊 *Твой день, ${user.name?.split(' ')[0] || 'красотка'}!*\n\n🔥 Калории: *${consumed}* / ${goal} ккал\n${bar} ${pct}%\n✅ Осталось: *${remaining} ккал*\n\n💧 Вода: *${(trackers.water || 0).toFixed ? Number(trackers.water||0).toFixed(1) : 0} л*\n🏃 Шаги: *${trackers.steps || 0}*${training}`,
     { parse_mode: 'Markdown', reply_markup: { inline_keyboard: openAppBtn(), keyboard: mainKeyboard.keyboard, resize_keyboard: true } }
   )
 })
@@ -364,12 +373,13 @@ async function runDueNotifications(now = new Date()) {
 
     if (user.notify_meals && due(19 * 60)) {
       const { consumed, trackers } = await getTodayStats(user.id, date)
+      const training=await sessionLine(user.id,date)
       const goal = user.calories || 2000
       const remaining = Math.max(0, goal - consumed)
       const status = consumed === 0 ? '📝 Не забудь зафиксировать приёмы пищи!' : remaining > 0 ? `Осталось *${remaining} ккал*` : '🎯 Норма выполнена!'
       jobs.push({
         key: 'evening',
-        text: `🌙 *Вечерний отчёт, ${name}!*\n\n🔥 Калории: *${consumed}* / ${goal}\n💧 Вода: *${Number(trackers.water || 0).toFixed(1)} л*\n\n${status}`
+        text: `🌙 *Вечерний отчёт, ${name}!*\n\n🔥 Калории: *${consumed}* / ${goal}\n💧 Вода: *${Number(trackers.water || 0).toFixed(1)} л*${training}\n\n${status}`
       })
     }
 

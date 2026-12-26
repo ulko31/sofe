@@ -1,3 +1,4 @@
+import { ClubRoot } from './Club'
 import { useState, useEffect } from 'react'
 import { useTelegram } from './hooks/useTelegram'
 import api, { getMe } from './utils/api'
@@ -131,12 +132,14 @@ export default function App() {
     return (
       <div style={{ display: 'flex', flexDirection: 'column', minHeight: '100vh' }}>
         <div style={{ padding: '8px 16px', fontSize: 12, textAlign: 'center', background: 'var(--green-light)', color: 'var(--text)' }}>
-          Демо SOFE · пример интерфейса без личных данных
+          Демо SOFE · записи только на устройстве
         </div>
+        <ClubRoot key="guest" account="guest">
         {tab === 'assistant'
           ? <AIAssistant demo user={guest} onBack={() => setTab('home')} />
           : <DemoScreen demo user={guest} tgUser={null} onTabChange={navigate} onBack={() => setTab('home')} onOpenAI={() => setTab('assistant')} />}
         <BottomNav active={tab} onChange={setTab} />
+      </ClubRoot>
       </div>
     )
   }
@@ -162,15 +165,17 @@ export default function App() {
     <Onboarding onComplete={(u) => { setAppUser(u); setNeedsOnboarding(false) }} tgUser={user} />
   )
 
-  if (showAI) return <AIAssistant user={appUser} onBack={() => setShowAI(false)} />
+  if (showAI) return <ClubRoot key={user.id} account={user.id}><AIAssistant user={appUser} onBack={() => setShowAI(false)} /></ClubRoot>
 
   const screens = { home: Home, workouts: Workouts, nutrition: Nutrition, map: MapScreen, calendar: Calendar, profile: Profile }
   const Screen = screens[tab]
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', minHeight: '100vh' }}>
+      <ClubRoot key={user.id} account={user.id}>
       <Screen user={appUser} tgUser={user} onTabChange={navigate} prevTab={prevTab} onBack={prevTab ? () => { setTab(prevTab); setPrevTab(null) } : null} onOpenAI={() => setShowAI(true)} />
       <BottomNav active={tab} onChange={setTab} />
+      </ClubRoot>
     </div>
   )
 }

@@ -123,11 +123,6 @@ router.get('/workouts', auth, async (req, res) => {
   }
 })
 
-router.post('/workouts/log', auth, async (req, res) => {
-  const { workout_id, date } = req.body
-  res.json({ ok: true })
-})
-
 // ── SUBSCRIPTIONS ──────────────────────────────────────────
 router.get('/subscriptions', auth, async (req, res) => {
   try {
@@ -179,12 +174,14 @@ router.delete('/workouts/gyms/:id', auth, async (req, res) => {
 })
 
 router.post('/workouts/log', auth, async (req, res) => {
+  try {
   await exec(`CREATE TABLE IF NOT EXISTS workout_logs (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, workout_id INTEGER, gym_id INTEGER, notes TEXT, date TEXT DEFAULT (date('now')), created_at TEXT DEFAULT (datetime('now')))`)
   const { workout_id, gym_id, notes, date } = req.body
   await r('INSERT INTO workout_logs (user_id, workout_id, gym_id, notes, date) VALUES (?,?,?,?,?)',
     [req.user.id, workout_id||null, gym_id||null, notes||'', date||new Date().toISOString().split('T')[0]])
   if (gym_id) await r('UPDATE user_gyms SET used_sessions = used_sessions + 1 WHERE id = ? AND user_id = ?', [gym_id, req.user.id])
   res.json({ ok: true })
+  } catch {res.status(500).json({error:"workout_log_failed"})}
 })
 
 // ── FOOD SEARCH PROXY ─────────────────────────────────────
