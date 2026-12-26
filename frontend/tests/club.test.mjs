@@ -41,3 +41,12 @@ test('city queries and distinct videos for every direction',()=>{
  }
  for(const sport of ['Тайский бокс','Силовые','Йога','Горные лыжи'])assert.ok(additions.filter(a=>a.tags.includes(sport)).length>=3)
 })
+
+test('every SOFE address has a pin in the region without an API key',()=>{
+ const pins=catalogue([])
+ assert.equal(pins.length,additions.length)
+ for(const place of pins){
+  const [lat,lon]=place.coords
+  assert.ok(lat>59&&lat<61&&lon>29&&lon<31,place.name)
+ }
+})
